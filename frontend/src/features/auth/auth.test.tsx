@@ -47,6 +47,7 @@ describe('route protection', () => {
         },
       },
       'GET /auth/sessions/': { body: { results: [] } },
+      'GET /devices/mine/': { body: { results: [] } },
     })
     renderAt('/')
 

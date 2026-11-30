@@ -68,12 +68,18 @@ _GRANTS = {
         ("approvals", "VIEW", "ALL"),
         ("audit", "VIEW", "ALL"),
         ("users", "VIEW", "ALL"),
+        # D-085 #1: the Executive Director may revoke (EDIT) but not register or reactivate.
+        ("devices", "VIEW EDIT", "ALL"),
+        ("sync_review", "VIEW APPROVE", "ALL"),
     ],
     ADMINISTRATOR_ROLE: [
         ("users", "VIEW CREATE EDIT DELETE MANAGE_USERS", "ALL"),
         ("administration", "VIEW CREATE EDIT DELETE", "ALL"),
         ("audit", "VIEW", "ALL"),
         ("approvals", "VIEW", "ALL"),
+        # D-085 #1: the Administrator registers, revokes and (after an identity check) reactivates.
+        ("devices", "VIEW CREATE EDIT APPROVE", "ALL"),
+        ("sync_review", "VIEW APPROVE", "ALL"),
     ],
     "SOCIAL_WELFARE_OFFICER": [
         ("social_welfare", "VIEW CREATE EDIT", "ALL"),

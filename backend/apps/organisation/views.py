@@ -5,7 +5,7 @@ archiving needs DELETE (archiving is the only form of deletion). Structure is
 institution-wide, so a department-limited grant is not enough.
 """
 
-from django.db.models import Count, Q
+from django.db.models import Count, OuterRef, Q, Subquery
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.response import Response
@@ -14,7 +14,13 @@ from rest_framework.views import APIView
 from apps.accounts.models import User
 from apps.core.api import StandardPagination
 from apps.rbac.models import Role
-from apps.rbac.permissions import RBACPermission, request_access, required_action
+from apps.rbac.permissions import (
+    RBACPermission,
+    can,
+    filter_queryset,
+    request_access,
+    required_action,
+)
 
 from . import serializers as s
 from . import services
@@ -31,10 +37,42 @@ class OrganisationPermission(RBACPermission):
         return bool(granted and granted.everything)
 
 
+def limited_directory(request) -> bool:
+    """True for someone who may see the organisation but not the user accounts: they get a
+    directory of name, position and department only, never usernames or contact details
+    (D-095). Having ``users.VIEW`` (Administrator, Executive Director, HR) is what lifts it."""
+    return not can(request.user, "users", "VIEW", access=request_access(request))
+
+
+def _scrub_accounts(data):
+    """Remove account identifiers from anything shaped like a person."""
+    if isinstance(data, dict):
+        if "full_name" in data:
+            data.pop("username", None)
+        for value in data.values():
+            _scrub_accounts(value)
+    elif isinstance(data, list):
+        for item in data:
+            _scrub_accounts(item)
+
+
 class _OrgView(APIView):
     permission_classes = [OrganisationPermission]
     rbac_module = "administration"
     rbac_actions = {"get": "VIEW", "post": "CREATE", "patch": "EDIT", "put": "EDIT"}
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        user = getattr(request, "user", None)
+        if (
+            user is not None
+            and user.is_authenticated
+            and response.status_code < 400
+            and getattr(response, "data", None) is not None
+            and limited_directory(request)
+        ):
+            _scrub_accounts(response.data)
+        return response
 
 
 def _flag(request, name, default=False) -> bool:
@@ -78,14 +116,42 @@ class OptionsView(_OrgView):
 
 
 class PeopleView(_OrgView):
-    """Names only, to pick someone for an assignment, a head or an approver."""
+    """People, to pick someone for an assignment, a head or an approver.
+
+    Three tiers (D-095). Someone with ``users.VIEW`` sees names and usernames, limited to the
+    people their scope allows. Anyone else who may view the organisation (a Board Member) gets
+    a directory of name, position and department only, and cannot search by username."""
 
     def get(self, request):
-        people = User.objects.filter(status=User.Status.ACTIVE).order_by("full_name", "username")
         q = (request.query_params.get("q") or "").strip()
+        people = User.objects.filter(status=User.Status.ACTIVE).select_related("department")
+        if limited_directory(request):
+            primary = StaffAssignment.objects.filter(
+                user_id=OuterRef("pk"), end_date__isnull=True, is_primary=True
+            )
+            people = people.annotate(position_title=Subquery(primary.values("position__title")[:1]))
+            if q:
+                people = people.filter(
+                    Q(full_name__icontains=q)
+                    | Q(position_title__icontains=q)
+                    | Q(department__name__icontains=q)
+                )
+            return _page(
+                request,
+                people.order_by("full_name", "id"),
+                lambda u: {
+                    "id": str(u.pk),
+                    "full_name": u.full_name,
+                    "position": u.position_title or "",
+                    "department": u.department.name if u.department_id else "",
+                },
+            )
+        people = filter_queryset(
+            request.user, "users", "VIEW", people, access=request_access(request)
+        )
         if q:
             people = people.filter(Q(full_name__icontains=q) | Q(username__icontains=q))
-        return _page(request, people, s._person)
+        return _page(request, people.order_by("full_name", "username"), s._person)
 
 
 # --- Departments -----------------------------------------------------------------------------
@@ -310,7 +376,10 @@ class AssignmentListView(_OrgView):
                 rows = rows.filter(**{field: params[name]})
         q = (params.get("q") or "").strip()
         if q:
-            rows = rows.filter(Q(user__full_name__icontains=q) | Q(user__username__icontains=q))
+            match = Q(user__full_name__icontains=q)
+            if not limited_directory(request):
+                match |= Q(user__username__icontains=q)
+            rows = rows.filter(match)
         return _page(request, rows.order_by("user__full_name", "-start_date"), s.assignment_payload)
 
     def post(self, request):

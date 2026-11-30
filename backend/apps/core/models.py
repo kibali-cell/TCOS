@@ -32,12 +32,62 @@ class ReferenceFigure(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     verified_at = models.DateTimeField(null=True, blank=True)
+    # Who last changed the value; that person cannot be the independent reviewer (D-097).
+    last_changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
 
     class Meta:
         ordering = ["key"]
 
     def __str__(self):
         return f"{self.key}={self.value}"
+
+
+class ReferenceFigureVerification(models.Model):
+    """One person's separate verification of a reference figure (D-097).
+
+    A figure counts as verified only while an Executive Director verification AND an
+    independent reviewer verification, by two different people, both stand for its current
+    value. Changing the value voids both. Rows are never deleted.
+    """
+
+    SYNC_POLICY = ONLINE_ONLY
+
+    class Capacity(models.TextChoices):
+        EXECUTIVE_DIRECTOR = "EXECUTIVE_DIRECTOR", "Executive Director"
+        INDEPENDENT_REVIEWER = "INDEPENDENT_REVIEWER", "Independent reviewer"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    figure = models.ForeignKey(
+        ReferenceFigure, on_delete=models.CASCADE, related_name="verifications"
+    )
+    capacity = models.CharField(max_length=20, choices=Capacity.choices)
+    value = models.PositiveIntegerField()
+    verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    verified_at = models.DateTimeField(auto_now_add=True)
+    evidence = models.CharField(max_length=500)
+    voided_at = models.DateTimeField(null=True, blank=True)
+    void_reason = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["verified_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["figure", "capacity"],
+                condition=models.Q(voided_at__isnull=True),
+                name="refverify_one_live_per_capacity",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(capacity__in=["EXECUTIVE_DIRECTOR", "INDEPENDENT_REVIEWER"]),
+                name="refverify_capacity_valid",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.figure_id} verified by {self.verified_by_id} as {self.capacity}"
 
 
 class Document(models.Model):

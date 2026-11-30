@@ -1,11 +1,14 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 
+import { LockScreen } from '../../offline/LockScreen'
+import { useVault } from '../../offline/hooks'
 import { useAuth } from './useAuth'
 
 /** Protects routes. This is convenience only: the server enforces access on every request. */
 export function RequireAuth() {
   const { state, refresh } = useAuth()
   const location = useLocation()
+  const vault = useVault()
 
   if (state.status === 'loading') {
     return (
@@ -13,6 +16,10 @@ export function RequireAuth() {
         Loading…
       </p>
     )
+  }
+
+  if (state.status === 'locked' || (state.status === 'signed-in' && vault.status === 'locked')) {
+    return <LockScreen />
   }
 
   if (state.status === 'unreachable') {

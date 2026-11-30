@@ -39,7 +39,7 @@ describe('application shell', () => {
     const links = within(nav).getAllByRole('link')
 
     expect(MODULES).toHaveLength(12)
-    expect(links).toHaveLength(16) // dashboard, twelve modules, users, roles, organisation
+    expect(links).toHaveLength(18) // dashboard, twelve modules, users, roles, organisation, reference figures, directory
     expect(within(nav).getByRole('link', { name: 'Organisation' })).toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: 'Dashboard' })).toBeInTheDocument()
     for (const module of MODULES) {

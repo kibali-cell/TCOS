@@ -27,6 +27,21 @@ function payloadLines(request: RequestDetail): string[] {
       `Always high: ${((p.always_high as string[]) ?? []).join(', ') || 'none'}`,
     ]
   }
+  if (request.request_type === 'TWO_FACTOR_RESET') {
+    return [
+      `Person: ${String(p.person)}`,
+      `Identity check: ${String(p.identity_check)}`,
+      `Decided by: ${String(p.approver_kind)}`,
+    ]
+  }
+  if (request.request_type === 'BOARD_REP_DESIGNATION') {
+    const lines = [`Action: ${p.action === 'END' ? 'End designation' : 'Designate'}`]
+    if (p.person) lines.push(`Person: ${String(p.person)}`)
+    if (p.kind) lines.push(`Kind: ${String(p.kind)}`)
+    if (p.effective_from) lines.push(`From: ${String(p.effective_from)}`)
+    if (p.effective_to) lines.push(`Until: ${String(p.effective_to)}`)
+    return lines
+  }
   return p.kind_label ? [`Kind: ${String(p.kind_label)}`] : []
 }
 
@@ -36,6 +51,7 @@ export function RequestDetailPage() {
   const [error, setError] = useState<string | null>(null)
   const [comment, setComment] = useState('')
   const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(() => {
@@ -54,7 +70,8 @@ export function RequestDetailPage() {
     try {
       const body: Record<string, string> = { comment }
       if ((action === 'approve' || action === 'reject') && request?.needs_password) {
-        body.password = password
+        if (password) body.password = password
+        if (code) body.code = code
       }
       const updated = await api<RequestDetail>(`/approvals/requests/${id}/${action}/`, {
         method: 'POST',
@@ -63,6 +80,7 @@ export function RequestDetailPage() {
       setRequest(updated)
       setComment('')
       setPassword('')
+      setCode('')
     } catch (e) {
       setError(describeError(e))
     } finally {
@@ -185,6 +203,17 @@ export function RequestDetailPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
+              <label htmlFor="req-code">Or a current authenticator code</label>
+              <input
+                id="req-code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, ''))}
+              />
+              <p className="muted small">
+                High-risk decisions are made online only, and need you to confirm it is you.
+              </p>
             </div>
           )}
           <div className="button-row">

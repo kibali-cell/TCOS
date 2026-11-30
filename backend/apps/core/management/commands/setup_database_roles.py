@@ -21,7 +21,12 @@ from psycopg import sql
 ROLE_NAME = re.compile(r"^[a-z_][a-z0-9_]{2,40}$")
 PASSWORD = re.compile(r"^[A-Za-z0-9]{16,128}$")
 # Tables the application may only read and add to (never change or remove rows).
-APPEND_ONLY_TABLES = ("audit_auditevent", "approvals_approvalaction")
+APPEND_ONLY_TABLES = (
+    "audit_auditevent",
+    "approvals_approvalaction",
+    "sync_change",
+    "sync_event",
+)
 # Rows that may be changed (archived) but never deleted by the running application.
 NO_DELETE_TABLES = ("core_document",)
 

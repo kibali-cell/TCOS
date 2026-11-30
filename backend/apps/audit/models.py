@@ -1,5 +1,7 @@
 from django.db import models
 
+from apps.core.models import ONLINE_ONLY
+
 
 class ImmutableAuditError(Exception):
     """Raised by any attempt to change or remove audit history."""
@@ -23,6 +25,8 @@ class AuditEvent(models.Model):
     3. Database privileges: the role the application runs as has INSERT and SELECT only
        (see ``manage.py setup_database_roles`` and docs/ADMIN_SETUP.md).
     """
+
+    SYNC_POLICY = ONLINE_ONLY
 
     # A plain bigserial so insertion order is strict and cheap.
     id = models.BigAutoField(primary_key=True)

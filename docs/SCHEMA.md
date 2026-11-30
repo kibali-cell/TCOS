@@ -372,7 +372,7 @@ Design rationale and protocol: `docs/HYBRID_ARCHITECTURE.md`. Tables below are c
 | name | text | e.g. "Finance laptop" |
 | device_type | text | `COMPUTER`, `TABLET`, `SMARTPHONE` (CHECK) |
 | assigned_user_id | FK user, nullable | |
-| status | text | `PENDING_ENROLMENT`, `ACTIVE`, `REVOKED`, `EXPIRED` (CHECK) |
+| status | text | `PENDING_ENROLMENT`, `ACTIVE`, `SUSPENDED`, `REVOKED`, `EXPIRED` (CHECK). `SUSPENDED` added in Slice 8 (D-085 #1, D-090). Also built: `suspended_at/by`, `last_identity_check`, `version` |
 | trust_level | text | `STANDARD`, `TRUSTED`; `TRUSTED` is the only level that could ever cache `CHILD_SENSITIVE` data, and only if the owner enables it (D-H1) |
 | public_key | text, nullable | set at enrolment; private key is non-extractable on the device |
 | registered_by / registered_at | | an administrator |
@@ -388,9 +388,13 @@ Indexes: (status), (assigned_user_id), (lease_expires_at).
 
 id, device_id FK, code_hash (the code itself is shown once and never stored), expires_at, used_at (nullable), created_by, created_at. Single use.
 
-### `device_session` (superseded: Slice 1 built `user_session`; Slice 8 adds `device_id` to it instead of creating this table)
+### `device_session` (superseded: Slice 1 built `user_session`; Slice 8 **built** it by adding a nullable `device_id` to `user_session`, and an end reason `DEVICE_BLOCKED`)
 
 id, session_key_hash (unique), user_id FK, device_id FK (nullable for unregistered devices), created_at, ended_at (nullable), ended_reason (`LOGOUT`, `IDLE`, `REVOKED`, `PASSWORD_RESET`, `USER_DEACTIVATED`). Lets the server end every session on a revoked device immediately.
+
+### Built in Slice 8 beyond this design
+
+`devices_devicechallenge` (single-use signed-proof nonces) and `devices_quarantinedchange` (changes held from blocked devices with a review decision; D-093). The latter is folded into `sync_mutation` (status `QUARANTINED`) when Slice 9 is built.
 
 ### `sync_change` (change log, append-only)
 

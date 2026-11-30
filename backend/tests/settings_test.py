@@ -11,3 +11,7 @@ TCOS_ENCRYPTION_KEY = "dGVzdC1vbmx5LWtleS1ub3QtYS1zZWNyZXQtMDEyMzQ"
 import tempfile  # noqa: E402
 
 TCOS_PRIVATE_STORAGE_ROOT = tempfile.mkdtemp(prefix="tcos-test-files-")
+
+# D-096: permission-based two-factor is on everywhere except the older role tests, which sign
+# in as sensitive roles without enrolling. Tests of the rule switch it on explicitly.
+TCOS_PERMISSION_2FA = False

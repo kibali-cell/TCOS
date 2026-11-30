@@ -6,11 +6,11 @@ and requests waiting for them. Out-of-scope records answer 404.
 
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
-from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts import reauth
 from apps.accounts.models import User
 from apps.core.api import StandardPagination
 from apps.organisation.models import Department
@@ -137,14 +137,28 @@ class ApproveView(_ActionView):
     rbac_actions = {"post": "APPROVE"}
 
     def run(self, user, pk, values):
-        services.approve(user, pk, values.get("comment", ""), values.get("password"))
+        services.approve(
+            user,
+            pk,
+            values.get("comment", ""),
+            values.get("password"),
+            code=values.get("code"),
+            fresh=reauth.is_fresh(self.request.session),
+        )
 
 
 class RejectView(_ActionView):
     rbac_actions = {"post": "REJECT"}
 
     def run(self, user, pk, values):
-        services.reject(user, pk, values.get("comment", ""), values.get("password"))
+        services.reject(
+            user,
+            pk,
+            values.get("comment", ""),
+            values.get("password"),
+            code=values.get("code"),
+            fresh=reauth.is_fresh(self.request.session),
+        )
 
 
 class SummaryView(_ApprovalsView):
@@ -185,11 +199,8 @@ class NotificationListView(_ApprovalsView):
 
     def post(self, request):
         """Mark everything (or the listed ids) read. Only ever touches the caller's own."""
-        rows = Notification.objects.filter(user=request.user, read_at__isnull=True)
         ids = request.data.get("ids")
-        if isinstance(ids, list):
-            rows = rows.filter(pk__in=ids)
-        rows.update(read_at=timezone.now())
+        services.mark_read(request.user, ids if isinstance(ids, list) else None)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -222,6 +233,74 @@ class RoleGrantRequestView(APIView):
         )
         fresh = ApprovalRequest.objects.get(pk=row.pk)
         return Response(s.request_detail(fresh, request.user), status=status.HTTP_201_CREATED)
+
+
+class TwoFactorResetRequestView(APIView):
+    """Ask for the two-factor set-up of someone who must use it to be reset (D-099)."""
+
+    permission_classes = [RBACPermission]
+    rbac_module = "users"
+    rbac_actions = {"post": "MANAGE_USERS"}
+
+    def post(self, request):
+        data = s.TwoFactorResetSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        values = data.validated_data
+        user = get_object_or_404(User, pk=values["user"])
+        row = services.request_two_factor_reset(
+            request.user,
+            user=user,
+            identity_check=values["identity_check"],
+            reason=values["reason"],
+        )
+        return Response(
+            s.request_detail(ApprovalRequest.objects.get(pk=row.pk), request.user),
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class BoardRepresentativeView(_ApprovalsView):
+    """The designated Board representatives, and requests to change them (D-098).
+
+    Reading and asking need ``approvals.VIEW`` (the Administrator and Board Members hold it); who
+    may actually ask is decided in the service: only an Administrator or a Board Member, never
+    the Executive Director."""
+
+    rbac_actions = {"get": "VIEW", "post": "VIEW"}
+
+    def get(self, request):
+        from apps.accounts import board
+        from apps.accounts.models import BoardRepresentative
+
+        rows = BoardRepresentative.objects.select_related("user", "approved_by")
+        return Response({"results": [board.designation_out(row) for row in rows]})
+
+    def post(self, request):
+        from apps.accounts.models import BoardRepresentative
+
+        data = s.BoardRepSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        v = data.validated_data
+        user = get_object_or_404(User, pk=v["user"]) if v.get("user") else None
+        designation = (
+            get_object_or_404(BoardRepresentative, pk=v["designation"])
+            if v.get("designation")
+            else None
+        )
+        row = services.request_board_rep_change(
+            request.user,
+            action=v["action"],
+            reason=v["reason"],
+            user=user,
+            kind=v.get("kind", "PRIMARY"),
+            effective_from=v.get("effective_from"),
+            effective_to=v.get("effective_to"),
+            designation=designation,
+        )
+        return Response(
+            s.request_detail(ApprovalRequest.objects.get(pk=row.pk), request.user),
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class TzsLimitsView(_ApprovalsView):

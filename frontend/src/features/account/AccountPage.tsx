@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { useAuth, useCurrentUser } from '../auth/useAuth'
 import { formatDateTime } from '../../lib/format'
 import { ChangePasswordForm } from './ChangePasswordForm'
+import { OfflinePanel } from '../../offline/OfflinePanel'
+import { MyDevicesPanel } from './MyDevicesPanel'
 import { SessionsPanel } from './SessionsPanel'
 import { TwoFactorPanel } from './TwoFactorPanel'
 
@@ -59,6 +61,9 @@ export function AccountPage() {
       />
       <TwoFactorPanel />
       <SessionsPanel reloadKey={reloadKey} />
+      <OfflinePanel />
+
+      <MyDevicesPanel onChanged={() => void refresh()} />
     </>
   )
 }

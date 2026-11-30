@@ -4,6 +4,7 @@ pythonpath = ["."]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 addopts = "-ra --strict-markers"
+markers = ["unratified_limits: leave the TZS risk tiers provisional (not ratified)"]
 
 [tool.ruff]
 line-length = 100

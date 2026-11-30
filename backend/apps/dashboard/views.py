@@ -47,3 +47,62 @@ class DepartmentDashboardView(APIView):
 
             raise Http404
         return Response(services.build_department_dashboard(request.user, department))
+
+
+class FiguresView(APIView):
+    """The reference figures and who has verified them. Needs ``administration.VIEW``."""
+
+    permission_classes = [RBACPermission]
+    rbac_module = "administration"
+    rbac_actions = {"get": "VIEW"}
+
+    def get(self, request):
+        from . import figures
+
+        return Response({"results": figures.list_figures(request.user)})
+
+
+class FigureVerifyView(APIView):
+    """Give this person's verification. A decision, so it needs ``approvals.APPROVE`` and the
+    person's password; who may give which verification is decided in ``figures``."""
+
+    permission_classes = [RBACPermission]
+    rbac_module = "approvals"
+    rbac_actions = {"post": "APPROVE"}
+
+    def post(self, request, key):
+        from apps.core.models import ReferenceFigure
+
+        from . import figures
+
+        get_object_or_404(ReferenceFigure, pk=key)
+        figure = figures.verify(
+            request.user,
+            key,
+            request.data.get("evidence", ""),
+            request.data.get("password"),
+        )
+        return Response(figures.figure_out(figure, request.user))
+
+
+class FigureChangeView(APIView):
+    """Correct a figure. Needs ``administration.EDIT``; voids earlier verification."""
+
+    permission_classes = [RBACPermission]
+    rbac_module = "administration"
+    rbac_actions = {"post": "EDIT"}
+
+    def post(self, request, key):
+        from apps.core.models import ReferenceFigure
+
+        from . import figures
+
+        get_object_or_404(ReferenceFigure, pk=key)
+        try:
+            value = int(request.data.get("value"))
+        except (TypeError, ValueError):
+            from rest_framework.exceptions import ValidationError
+
+            raise ValidationError({"value": ["Enter a whole number."]}) from None
+        figure = figures.change_value(request.user, key, value, request.data.get("reason", ""))
+        return Response(figures.figure_out(figure, request.user))

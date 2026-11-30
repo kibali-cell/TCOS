@@ -3,12 +3,20 @@
 from rest_framework import serializers
 
 from . import limits
-from .models import OPEN_STATUSES, ROLE_GRANT, TZS_LIMITS_CHANGE
+from .models import (
+    BOARD_REP_DESIGNATION,
+    OPEN_STATUSES,
+    ROLE_GRANT,
+    TWO_FACTOR_RESET,
+    TZS_LIMITS_CHANGE,
+)
 
 TYPE_LABELS = {
     "GENERAL": "General request",
     ROLE_GRANT: "Sensitive role grant",
     TZS_LIMITS_CHANGE: "TZS limits change",
+    BOARD_REP_DESIGNATION: "Board representative",
+    TWO_FACTOR_RESET: "Two-factor reset",
 }
 
 
@@ -30,6 +38,7 @@ class CommentSerializer(serializers.Serializer):
 
 class DecisionSerializer(CommentSerializer):
     password = serializers.CharField(required=False, allow_blank=True, write_only=True)
+    code = serializers.CharField(required=False, allow_blank=True, write_only=True)
 
 
 class RoleGrantSerializer(serializers.Serializer):
@@ -38,6 +47,22 @@ class RoleGrantSerializer(serializers.Serializer):
     department = serializers.UUIDField(required=False, allow_null=True)
     valid_from = serializers.DateField(required=False, allow_null=True)
     valid_to = serializers.DateField(required=False, allow_null=True)
+    reason = serializers.CharField(max_length=1000)
+
+
+class TwoFactorResetSerializer(serializers.Serializer):
+    user = serializers.UUIDField()
+    identity_check = serializers.CharField(max_length=500)
+    reason = serializers.CharField(max_length=1000)
+
+
+class BoardRepSerializer(serializers.Serializer):
+    action = serializers.ChoiceField(choices=["DESIGNATE", "END"])
+    user = serializers.UUIDField(required=False, allow_null=True)
+    kind = serializers.ChoiceField(choices=["PRIMARY", "ALTERNATE"], required=False)
+    effective_from = serializers.DateField(required=False, allow_null=True)
+    effective_to = serializers.DateField(required=False, allow_null=True)
+    designation = serializers.UUIDField(required=False, allow_null=True)
     reason = serializers.CharField(max_length=1000)
 
 
@@ -78,6 +103,22 @@ def _payload(request):
             "low_max": data.get("low_max"),
             "medium_max": data.get("medium_max"),
             "always_high": data.get("always_high", []),
+        }
+    if request.request_type == TWO_FACTOR_RESET:
+        return {
+            "person": data.get("user_name"),
+            "identity_check": data.get("identity_check"),
+            "approver_kind": "Designated Board representative"
+            if data.get("target_is_ed")
+            else "Executive Director",
+        }
+    if request.request_type == BOARD_REP_DESIGNATION:
+        return {
+            "action": data.get("action"),
+            "person": data.get("user_name"),
+            "kind": data.get("kind"),
+            "effective_from": data.get("effective_from"),
+            "effective_to": data.get("effective_to"),
         }
     kind = data.get("kind", "")
     return {"kind": kind, "kind_label": limits.ALWAYS_HIGH_KINDS.get(kind, "")}

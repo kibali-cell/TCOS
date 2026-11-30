@@ -12,7 +12,7 @@ from rest_framework.views import APIView
 from apps.rbac.models import UserRole
 from apps.rbac.permissions import effective_permissions, permissions_payload
 
-from . import recovery, services, twofactor
+from . import reauth, recovery, services, twofactor
 from .models import UserSession
 from .permissions import IsSignedIn
 from .serializers import (
@@ -59,6 +59,26 @@ def _roles_payload(user) -> list[dict]:
     ]
 
 
+def device_payload(request) -> dict:
+    """Offline mode is allowed only on a registered, active device that proved its key for
+    this session. Any other browser can sign in online but is never offline-enabled."""
+    row = (
+        UserSession.objects.filter(session_key=request.session.session_key, ended_at__isnull=True)
+        .select_related("device")
+        .first()
+    )
+    device = row.device if row else None
+    usable = bool(
+        device and device.status == "ACTIVE" and device.assigned_user_id == request.user.pk
+    )
+    return {
+        "registered": usable,
+        "device_id": str(device.pk) if usable else None,
+        "offline_allowed": usable,
+        "lock_after_seconds": settings.TCOS_INACTIVITY_LOCK_SECONDS,
+    }
+
+
 def _auth_payload(request) -> dict:
     user = request.user
     return {
@@ -68,6 +88,7 @@ def _auth_payload(request) -> dict:
         "permissions": permissions_payload(effective_permissions(user)),
         "roles": _roles_payload(user),
         "two_factor": twofactor.status_payload(user),
+        "device": device_payload(request),
     }
 
 
@@ -178,8 +199,12 @@ class LogoutView(APIView):
     allow_password_change_pending = True
 
     def post(self, request):
+        # Decide before the session ends: only a registered device may keep local data.
+        keep = device_payload(request)["registered"]
         services.end_current_session(request, UserSession.EndReason.LOGOUT)
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        # Unregistered devices clear local data by default. Registered ones keep the encrypted
+        # store but must still drop any unlocked key material (the client does this).
+        return Response({"clear_local_data": not keep, "clear_key_material": True})
 
 
 class MeView(APIView):
@@ -233,6 +258,17 @@ class EndOtherSessionsView(APIView):
             request.user, request.session.session_key, UserSession.EndReason.SIGNED_OUT_BY_USER
         )
         return Response({"ended": ended})
+
+
+class ReauthView(APIView):
+    """Confirm it is the same person before a high-risk decision (valid for a few minutes)."""
+
+    permission_classes = [IsSignedIn]
+
+    def post(self, request):
+        password = str(request.data.get("password") or "")
+        code = str(request.data.get("code") or "")
+        return Response(reauth.confirm(request.user, request.session, password, code))
 
 
 class PasswordChangeView(APIView):

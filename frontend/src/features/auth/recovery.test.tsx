@@ -118,6 +118,7 @@ describe('required two-factor set-up', () => {
         body: { enabled: false, required: true, setup_required: true, recovery_codes_left: 0 },
       },
       'GET /auth/sessions/': { body: { results: [] } },
+      'GET /devices/mine/': { body: { results: [] } },
     })
     renderAt('/')
     expect(await screen.findByRole('heading', { name: 'My account' })).toBeInTheDocument()
@@ -129,6 +130,7 @@ describe('required two-factor set-up', () => {
     const { calls } = mockApi({
       'GET /auth/me/': ME,
       'GET /auth/sessions/': { body: { results: [] } },
+      'GET /devices/mine/': { body: { results: [] } },
       'GET /auth/2fa/': () => ({
         body: { ...TWO_FACTOR_OFF, enabled, recovery_codes_left: enabled ? 10 : 0 },
       }),
@@ -161,6 +163,7 @@ describe('required two-factor set-up', () => {
     mockApi({
       'GET /auth/me/': ME,
       'GET /auth/sessions/': { body: { results: [] } },
+      'GET /devices/mine/': { body: { results: [] } },
       'GET /auth/2fa/': {
         body: { enabled: true, required: true, setup_required: false, recovery_codes_left: 8 },
       },
@@ -175,6 +178,7 @@ describe('required two-factor set-up', () => {
     const { calls } = mockApi({
       'GET /auth/me/': ME,
       'GET /auth/sessions/': { body: { results: [] } },
+      'GET /devices/mine/': { body: { results: [] } },
       'GET /auth/2fa/': {
         body: { enabled: true, required: false, setup_required: false, recovery_codes_left: 8 },
       },

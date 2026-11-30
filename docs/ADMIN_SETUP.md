@@ -98,6 +98,54 @@ Reset e-mails are sent in the background; a failure to send is written to the se
 
 **New accounts.** The one-time temporary password shown when you create an account must be given privately. A sensitive role cannot be granted to an account until the person has signed in and replaced that password (D-077).
 
-## 9. Not covered yet
+## 9. Registering devices (Slice 8)
 
-Device registration and backup procedures arrive in later slices and will be added here.
+Only a registered device can ever work offline; any browser can still sign in online.
+
+1. **Administration, Devices, Register a device.** Give it a name, type and (usually) the person. The one-time code appears **once**; give it to the person privately. It works once and expires in 24 hours (`TCOS_DEVICE_ENROLMENT_HOURS`). **New code** issues another and cancels the old one.
+2. The person signs in on the device, opens **My account, Registered devices**, enters the code and presses **Register this device**. The browser creates a key that cannot be copied out; only its public half reaches the server.
+3. **Lost or stolen:** the person suspends it under My account, or an Administrator or the Executive Director **revokes** it with a reason. The device is signed out immediately and told to erase its data when it next connects. A revoked device must be registered again.
+4. **Reactivating** a suspended or expired device is done only by an Administrator, after checking the person's identity (in person or by a trusted call). Record how in the note. You cannot reactivate your own device.
+5. **Lease:** a device must contact the server every 7 days (`TCOS_DEVICE_LEASE_DAYS`) or it expires. **Extend lease** gives up to 30 more days.
+6. **Held changes:** anything a blocked device sent is under Administration, Held changes. A person who is not the device's user, and did not register or block it, accepts or discards each. Nothing is applied yet (Slice 9).
+7. **HTTPS is required in production.** The browser's cryptography is unavailable on plain HTTP (except on `localhost`).
+
+Settings: `TCOS_DEVICE_LEASE_DAYS` (7), `TCOS_DEVICE_ENROLMENT_HOURS` (24), `TCOS_DEVICE_CHALLENGE_SECONDS` (120), `TCOS_INACTIVITY_LOCK_SECONDS` (300).
+
+**Existing installs:** after updating, grant the new permissions by running migrations (done at start-up). The Administrator and Executive Director roles receive the default device grants; edit them under Roles if the Board decides otherwise.
+
+## 10. Governance rules (D-095 to D-099)
+
+- **Two-factor is now compulsory** for anyone whose roles carry sensitive access (children, welfare, medical, finance, HR, users, audit, devices, sync review, education, export/delete/manage-users, wide decision rights), for department heads and for the Board representative. Existing administrators and the Executive Director will be asked to set it up at next sign-in and can do nothing else until they have. Do this first, on a phone you control.
+- **Resetting someone's two-factor**: open their user page, "Request a two-factor reset", give how you confirmed their identity and why. The Executive Director approves it. For the Executive Director's own reset, the **designated Board representative** approves. The server console command `reset_two_factor` is the last resort if nobody can approve; it is audited.
+- **Designating the Board representative**: Approval Centre, "Board representative". An Administrator or a Board Member asks; a *different* Board Member approves. At least two Board Members are needed. Set dates, and end it from the same screen.
+- **Verifying reference figures**: Administration, "Reference figures". The Executive Director verifies, then a Board Member (independent reviewer) verifies separately, each stating what they checked and entering their password. Changing a number cancels the verifications. Until both are done the figure shows as unverified.
+- **Directory**: Board Members see name, position and department only.
+- None of this approves using real children's, staff, medical or financial data in production: malware scanning, encryption at rest and backup/restore testing must be finished first (Slice 12).
+
+## 11. Synchronisation (Slice 9)
+
+Run `python manage.py setup_database_roles` again after upgrading so the new history tables are append-only for the application role. A person can sync only from a device registered to them and signed in on that device. Administrators with the "sync review" permission see everyone's synchronisation history at `/api/v1/sync/history/all/` and `/api/v1/sync/mutations/all/`. Limits can be set with `TCOS_SYNC_PAGE_SIZE`, `TCOS_SYNC_MAX_MUTATIONS`, `TCOS_SYNC_MAX_BODY_BYTES` and `TCOS_SYNC_MAX_REQUESTS_PER_MINUTE`.
+
+## 12. Working offline (Slice 10)
+
+1. An Administrator registers the device and gives the person a one-time code (section 9). The person signs in, opens **My account**, enters the code under "Registered devices", then signs out and signs in again. That second sign-in creates the encrypted local store on this device.
+2. **Install as an app.** Chrome or Edge: use "Install" in the address bar. iPhone: open the site in Safari, Share, **Add to Home Screen**. Android Chrome: menu, Install app. The app needs the site to be opened online once before it can start offline.
+3. Offline, the person can raise, edit and submit general requests. They show as "Waiting to sync" and are sent when the connection returns. Approving and rejecting need a connection.
+4. The app locks after the inactivity time (default 5 minutes) and needs the password. After 10 wrong passwords in a row the local data is erased. If the device stays offline longer than its lease (default 7 days) the data is erased too.
+5. **Warn staff:** changes not yet synchronised exist only on that device. They are lost if the password is forgotten, the data is cleared, or the device is revoked. Ask people to connect as soon as they can.
+6. Revoking or suspending a device (section 9) makes it erase its local data the next time it reaches the server. A device that never reconnects keeps its encrypted data until its lease runs out; this is why a lost device should also have its owner's password reset.
+7. On a shared computer choose "Clear and sign out".
+8. Known limits: iPhone Safari may discard stored data for apps not opened for some weeks and does not sync in the background. Open the app and let it finish syncing before relying on it.
+
+## 13. Approval and financial controls for offline work (Slice 11)
+
+1. **Nothing is approved from a device.** Approve, reject, review and cancel always need a live connection. A device that tries (by any route) is told so and nothing changes.
+2. **Offline requests** arrive as submitted, are never approved automatically, and go to the approvers who hold the post **when the request reaches the server**. If the organisation chart changed while the device was offline, the new approvers are used. Approvers get a notice saying the request arrived from an offline device.
+3. **Risk levels.** Until the Board or the Executive Director ratifies real TZS limits (Approval Centre, Limits), every request that has an amount is treated as high risk. Please agree the thresholds with the owner and propose them; the screen shows "Provisional" until then.
+4. **High-risk decisions** ask the approver to confirm it is them: their password or a current authenticator code, with the decision. They may confirm once and decide within 5 minutes (`TCOS_REAUTH_MINUTES`).
+5. **Held changes** (Administration, Held changes). A reviewer who is not the device's user and did not register, suspend or revoke it can inspect what the change would do. **Accept and apply** runs it through the normal checks; if it cannot be applied it stays held with the reason, and can be discarded with a reason. Review a create before the changes that depend on it. A held approval or rejection can never be applied; discard it.
+
+## 14. Not covered yet
+
+Backup and restore procedures, file encryption at rest and malware scanning arrive in Slice 12 and are **required before real sensitive data is stored** (D-088).

@@ -2,7 +2,7 @@
 
 Honest completion status. Categories: **Done and tested**, **Done but untested**, **Partial**, **Not done**.
 
-Last updated: Slice 7 built and tested (awaiting review). Hybrid and offline design is mostly documents only.
+Last updated: Slice 11 (offline approval and financial controls) built and tested, awaiting review. Slice 10 awaiting the owner's review. Slice 12 not started.
 
 ## Slice 0: Project foundation
 
@@ -177,6 +177,24 @@ Last updated: Slice 7 built and tested (awaiting review). Hybrid and offline des
 | Docker volume for files | Done but untested | No Docker daemon available |
 | Responsive at 360, 768, 1280 px | Done and tested | New pages and attachment list |
 
+## Slice 8: Device registry, enrolment and revocation
+
+| Item | Status | Notes |
+|---|---|---|
+| Register a device, one-time enrolment code (hashed, shown once, expires) | Done and tested | D-090 |
+| Enrolment with a non-extractable device key and signature (proof of possession) | Done and tested | Server side tested with generated keys **and** a real Chrome signature (D-089) |
+| Link a session to a proven device; `/auth/me/` reports offline permission | Done and tested | D-092 |
+| Revoke (ends sessions at once, wipe instruction, audited), suspend, reactivate with identity check, lease, extend lease | Done and tested | D-090 |
+| Deactivating a user revokes their devices; resets end device sessions | Done and tested | |
+| Held changes from blocked devices; independent reviewer | Done and tested | Applying accepted changes is not built (D-104) |
+| Administrator screens (devices, held changes), "my devices" panel | Done and tested | Mocked-API browser tests at 360, 768, 1280 px; a table overflow at 360 px was found and fixed |
+| Logout tells the client to clear or keep local data | Done and tested (server) | The client store it refers to does not exist until Slice 10 |
+| Lock screen after 5 minutes of inactivity | Done and tested (Slice 10) | Browser-enforced; see D-105 |
+| Wipe of local data on the device | **Partial** | The client deletes its key on a wipe instruction; there is no local data store yet |
+| Real phones, an iPhone, a Windows/Mac install | **Not tested** | iPhone tester not yet named (D-088) |
+| Docker stack end to end | **Not tested** | No Docker daemon available |
+| Device permission grants | Provisional | Part of the unratified D-034 matrix (D-091) |
+
 ## Known limitations
 
 - Roles and permissions exist, but no real record types exist yet beyond users, organisation, approvals and the audit log, so permissions decide mainly navigation, user and role management, approvals and audit.
@@ -198,7 +216,7 @@ Last updated: Slice 7 built and tested (awaiting review). Hybrid and offline des
 | 5 Approval Centre | Done, awaiting your review |
 | 6 Dashboard, user management, responsive polish | Done, awaiting your review |
 | 7 Password reset, 2FA, document uploads | Done, awaiting your review |
-| 8 Device registry, enrolment, revocation | Not started (design written) |
+| 8 Device registry, enrolment, revocation | **Done, awaiting your review** |
 | 9 Synchronisation server | Not started (design written) |
 | 10 Offline client (encrypted local store, sync engine, lock) | Not started (design written) |
 | 11 Offline approval and financial controls | Not started (design written) |
@@ -211,3 +229,77 @@ Last updated: Slice 7 built and tested (awaiting review). Hybrid and offline des
 | `docs/SCHEMA.md` (now including devices and sync tables) | Draft, awaiting owner review of section 9 |
 | `docs/HYBRID_ARCHITECTURE.md` | Design; decisions D-H1 to D-H8 resolved (D-H4 provisional). **Nothing in it is implemented yet** except the sync-ready conventions and session list |
 | `docs/PROMPTS.md` | Updated for Slices 0 to 12 |
+
+## Governance changes before Slice 9 (D-095 to D-100)
+
+| Item | Status | Notes |
+|---|---|---|
+| People search tiers (full / Board directory / scoped) | Done and tested | API tests per role; usernames stripped for limited viewers; directory screen |
+| Two-person verification of reference figures | Done and tested | API, screen and responsive tests. Figures are still **unverified**: needs real people |
+| Designated Board representative with dates and audit | Done and tested | Request/approve/end through the Approval Centre; screen |
+| Board representative approves the ED's 2FA reset; ED cannot approve own | Done and tested | Route, self-approval and ED-exclusion tests |
+| 2FA reset through approval for required accounts | Done and tested | Direct reset refused; request form on the user page |
+| Permission-based mandatory 2FA | Done and tested | Covers sensitive grants, new roles, department heads, Board representative. Disabled only in test settings; guard test |
+| Real authenticator app, live HTTP check as `tcos_app`, Docker | **Not verified** | Tested with generated codes and the test database |
+| Existing admins/ED must now set up 2FA | Operational | See ADMIN_SETUP section 10 |
+| iPhone tester appointment | **Outstanding** | ED to name the person |
+| Slice 9 synchronisation server | Built: see below | Governance first, then this |
+| Production blockers (ClamAV, encryption at rest, backup/restore) | **Not done** | Mandatory before real data, Slice 12 |
+| Owner safeguards in D-087 (dual authorisation, emergency access, child-safeguarding access, continuity, Board reports) | **Not done** | Recorded only |
+
+## Slice 11: Offline approval and financial controls
+
+| Item | Status | Notes |
+|---|---|---|
+| Risk level set by the server; any amount is HIGH until limits are ratified | Done and tested | D-106; screens say the limits are provisional |
+| Real TZS thresholds | **Not done: needs the owner** | Provisional 200,000 / 2,000,000 are a proposal only |
+| Decisions (review, approve, reject, cancel) refused from sync, always REQUIRES_ONLINE | Done and tested | 12 forged forms tested |
+| Fresh online re-authentication for HIGH decisions (password, authenticator code, or `/auth/reauth/` within 5 minutes) | Done and tested (password path) | Authenticator-code path built, **not tested** end to end |
+| Offline submissions enter the normal workflow; approver chosen by the server at arrival; never auto-approved | Done and tested | Hierarchy change while queued changes the approver (tested) |
+| Approvers told an offline request arrived; history says it came from a device | Done and tested | |
+| Pending-only policy for financial records (reusable) | Done and tested with a test-only model | Nothing financial exists yet to use it (Phase Two) |
+| Quarantine review: list, inspect fields, accept (applies through push checks) or discard with reason; audited | Done and tested | D-110; screen tested at component level only |
+| Applying an accepted change as the original person | **Owner to confirm** | D-110 |
+| Real two-device or real-network test of any of this | **Not tested** | Backend tests drive the real API; no browser against the real server |
+| Production blockers (malware scanning, encryption at rest, backup/restore) | **Not done** | Slice 12 |
+
+## Slice 10: Offline client
+
+| Item | Status | Notes |
+|---|---|---|
+| Installable app (manifest, icons, shell-only service worker) | Done and tested in Chrome | Service worker never touches `/api/`; only registers in production builds. Not tested on iPhone Safari or Android |
+| Encrypted local store (AES-GCM, key from password, key only in memory) | Done and tested | D-105 |
+| Lock screen, inactivity lock, wrong-password delay and wipe, offline-period limit | Done and tested | Browser-enforced only |
+| Queue of changes, idempotent resend, retry with back-off, one sync at a time across tabs | Done and tested | Cross-tab lock tested only by code path (Chrome has Web Locks; no two-tab test) |
+| Offline requests: create, edit draft, submit | Done and tested | General requests only, as the server allows |
+| Approve, reject, review offline | Refused by design | No such control is offered offline |
+| Status indicator, sync history, "Waiting to sync" badges | Done and tested | |
+| Issues screen: conflict (keep server / use mine / edit), refused, needs-online, held | Done, **partly tested** | Server-side resolution tested in Slice 9; the screen is covered by unit-level checks of the engine, not a browser conflict test |
+| Secure sign-out (keep locked / clear), clear local data with unsynced warning | Done and tested (component level) | |
+| Device revoked: local data erased and server told | Done and tested | |
+| Storage-full message | Done, **untested** in a browser | Handled in code and shown on the account page |
+| Upgrade of an older local database | Scaffolded (version 1 only) | Nothing to migrate yet |
+| Two devices in conflict in a browser | **Not tested** | Backend conflict logic is tested (Slice 9) |
+| Real iPhone / Safari, Android, real network loss | **Not tested** | iPhone tester still to be appointed |
+| Tests against the real Django server | **Not done** | Browser tests use a stateful fake of the API |
+| Production blockers (malware scanning, encryption at rest, backup/restore) | **Not done** | Slice 12 |
+
+## Slice 9: Synchronisation server (backend only; the offline client is Slice 10)
+
+| Item | Status | Notes |
+|---|---|---|
+| Sync policy registry; test fails if a model has no policy or disagrees with the registry | Done and tested | Every model now declares a policy; none is CHILD_SENSITIVE |
+| Change log with advisory lock, no content, append-only in the database | Done and tested | Migration 0002 triggers; `tcos_app` has no UPDATE/DELETE (setup_database_roles) |
+| Pull: cursor, snapshot, scope, purge, tombstones, paging, protocol version, lost-response resend | Done and tested | |
+| Push: ordered, per-mutation transaction, idempotent, permission re-checked, server-set values | Done and tested | |
+| Conflicts and the three resolutions; non-overlapping merge | Done and tested | Merge proven with a test-only policy: no real record type merges yet |
+| Quarantine of blocked or expired devices | Done and tested | |
+| Sync history (own and administrators') and every outcome audited | Done and tested | Audit holds field names, never values |
+| Rate and size limits | Done and tested | |
+| 50 parallel devices with a concurrent puller | Done and tested | Test database, real parallel connections |
+| Applying accepted quarantined changes | Done and tested (Slice 11) | D-110; owner to confirm the approach |
+| Any screen for sync (history, conflicts) | **Not started** | Belongs with the offline client, Slice 10 |
+| Real devices, real network loss, Docker | **Not verified** | |
+| iPhone tester | **Outstanding** | ED to name the person |
+| Production blockers (ClamAV, encryption at rest, backup/restore) | **Not done** | Slice 12, mandatory before real data |
+

@@ -1,17 +1,22 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 
-import { useAuth, useCurrentUser } from '../features/auth/useAuth'
+import { useCurrentUser } from '../features/auth/useAuth'
 import { useCan } from '../features/auth/usePermissions'
 import { api } from '../lib/api'
+import { useVault } from '../offline/hooks'
+import { SignOutButton } from '../offline/SignOutButton'
+import { StatusIndicator } from '../offline/StatusIndicator'
+import { startAutoSync } from '../offline/sync'
+import { touch } from '../offline/vault'
 import { MODULES } from './modules'
 
 export function Layout() {
   const [open, setOpen] = useState(false)
   const user = useCurrentUser()
-  const { signOut } = useAuth()
   const can = useCan()
   const [badge, setBadge] = useState(0)
+  const vault = useVault()
   const canApprovals = can('approvals', 'VIEW')
   const visibleModules = MODULES.filter((module) => can(module.permission, 'VIEW'))
 
@@ -25,6 +30,20 @@ export function Layout() {
       cancelled = true
     }
   }, [canApprovals])
+
+  // While local data is unlocked: keep it unlocked while the person is active, and keep it in
+  // sync (on open, on regaining the connection, on a timer).
+  useEffect(() => {
+    if (vault.status !== 'unlocked') return
+    const activity = () => touch()
+    const events = ['keydown', 'pointerdown', 'touchstart', 'scroll']
+    events.forEach((name) => window.addEventListener(name, activity, { passive: true }))
+    const stop = startAutoSync()
+    return () => {
+      events.forEach((name) => window.removeEventListener(name, activity))
+      stop()
+    }
+  }, [vault.status])
 
   useEffect(() => {
     if (!open) return
@@ -91,6 +110,60 @@ export function Layout() {
                 </NavLink>
               </li>
             )}
+            {can('administration', 'VIEW') && (
+              <li>
+                <NavLink to="/administration/reference-figures" onClick={close}>
+                  Reference figures
+                </NavLink>
+              </li>
+            )}
+            {can('administration', 'VIEW') && (
+              <li>
+                <NavLink to="/directory" onClick={close}>
+                  Directory
+                </NavLink>
+              </li>
+            )}
+            {canApprovals && (
+              <li>
+                <NavLink to="/approvals/board-representative" onClick={close}>
+                  Board representative
+                </NavLink>
+              </li>
+            )}
+            {vault.status === 'unlocked' && (
+              <>
+                <li>
+                  <NavLink to="/offline/requests" onClick={close}>
+                    Requests on this device
+                  </NavLink>
+                </li>
+                <li>
+                  <NavLink to="/sync/issues" onClick={close}>
+                    Sync issues
+                  </NavLink>
+                </li>
+                <li>
+                  <NavLink to="/sync/history" onClick={close}>
+                    Sync history
+                  </NavLink>
+                </li>
+              </>
+            )}
+            {can('devices', 'VIEW') && (
+              <li>
+                <NavLink to="/administration/devices" onClick={close}>
+                  Devices
+                </NavLink>
+              </li>
+            )}
+            {can('sync_review', 'VIEW') && (
+              <li>
+                <NavLink to="/administration/held-changes" onClick={close}>
+                  Held changes
+                </NavLink>
+              </li>
+            )}
             {can('audit', 'VIEW') && (
               <li>
                 <NavLink to="/administration/audit" onClick={close}>
@@ -124,13 +197,12 @@ export function Layout() {
             <span aria-hidden="true">☰</span>
           </button>
           <span className="topbar-title">Tuleeni Children Operating System</span>
+          <StatusIndicator />
           <div className="topbar-user">
             <Link to="/account" className="topbar-name">
               {user.full_name}
             </Link>
-            <button type="button" className="button" onClick={() => void signOut()}>
-              Sign out
-            </button>
+            <SignOutButton />
           </div>
         </header>
         <main className="content">

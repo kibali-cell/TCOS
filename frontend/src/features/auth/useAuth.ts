@@ -30,6 +30,7 @@ export interface TwoFactorStatus {
   required: boolean
   setup_required: boolean
   recovery_codes_left: number
+  required_because?: string[]
 }
 
 export interface AuthPayload {
@@ -38,6 +39,13 @@ export interface AuthPayload {
   permissions: Permissions
   roles: RoleSummary[]
   two_factor?: TwoFactorStatus
+  /** Offline mode is allowed only when `offline_allowed` is true (registered, proven device). */
+  device?: {
+    registered: boolean
+    device_id: string | null
+    offline_allowed: boolean
+    lock_after_seconds: number
+  }
 }
 
 /** What the sign-in form should do next. */
@@ -54,13 +62,21 @@ export type AuthState =
       permissions: Permissions
       roles: RoleSummary[]
       twoFactor: TwoFactorStatus
+      device?: AuthPayload['device']
+      /** True when this profile came from the encrypted local copy, not from the server. */
+      offline: boolean
     }
+  /** Local data exists on this device and is locked. The password opens it. */
+  | { status: 'locked'; payload: AuthPayload | null }
 
 export interface AuthContextValue {
   state: AuthState
   signIn: (username: string, password: string) => Promise<SignInResult>
   completeTwoFactor: (code: string, recovery: boolean) => Promise<void>
-  signOut: () => Promise<void>
+  /** ``clearLocal`` also erases this device's encrypted local data. */
+  signOut: (options?: { clearLocal?: boolean }) => Promise<void>
+  /** After the vault was unlocked: show the app from the server's answer, or the local copy. */
+  afterUnlock: () => Promise<void>
   refresh: () => Promise<void>
 }
 

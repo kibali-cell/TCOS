@@ -21,6 +21,13 @@ function PolicyCard({ policy, title }: { policy: Policy; title: string }) {
           <span className="badge warn">Provisional: not yet ratified by the Board</span>
         )}
       </p>
+      {!policy.is_ratified && (
+        <p role="note">
+          Until these limits are ratified,{' '}
+          <strong>every request with an amount is treated as high risk</strong>, whatever the
+          amount.
+        </p>
+      )}
       <ul className="plain-list">
         <li>Low risk: up to {tzs(policy.low_max)}</li>
         <li>

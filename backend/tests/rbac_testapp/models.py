@@ -5,8 +5,12 @@ import uuid
 from django.conf import settings
 from django.db import models
 
+from apps.core.models import ONLINE_ONLY
+from apps.sync.pending_only import PendingOnlyRecord
+
 
 class Record(models.Model):
+    SYNC_POLICY = ONLINE_ONLY
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     title = models.CharField(max_length=100)
     internal_note = models.CharField(max_length=200, blank=True)
@@ -28,3 +32,19 @@ class Record(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class LedgerEntry(PendingOnlyRecord):
+    """Stands in for a Phase Two financial record (an expense claim, say) in tests only."""
+
+    SYNC_POLICY = {
+        "offline_read": True,
+        "offline_write": True,
+        "conflict": "NEVER_LAST_WRITE_WINS",
+        "classification": "CONFIDENTIAL",
+    }
+    description = models.CharField(max_length=200)
+    amount_tzs = models.BigIntegerField(default=0)
+
+    class Meta(PendingOnlyRecord.Meta):
+        ordering = ["-created_at"]

@@ -27,6 +27,8 @@ export function UserDetailPage() {
   const [form, setForm] = useState({ full_name: '', email: '', phone: '' })
   const [roleId, setRoleId] = useState('')
   const [reason, setReason] = useState('')
+  const [identityCheck, setIdentityCheck] = useState('')
+  const [sentRequest, setSentRequest] = useState<{ id: string; number: string } | null>(null)
 
   const load = useCallback(() => {
     api<UserRow>(`/users/${id}/`)
@@ -85,6 +87,18 @@ export function UserDetailPage() {
       () => api(`/users/${id}/reset-two-factor/`, { method: 'POST', body: { reason } }),
       'Two-factor sign-in has been removed. The person sets it up again at next sign-in if it is required.',
     )
+  }
+
+  function requestTwoFactorReset(event: FormEvent) {
+    event.preventDefault()
+    void run(async () => {
+      const made = await api<{ id: string; request_number: string }>(
+        '/approvals/two-factor-resets/',
+        { method: 'POST', body: { user: id, identity_check: identityCheck, reason } },
+      )
+      setSentRequest({ id: made.id, number: made.request_number })
+      setIdentityCheck('')
+    }, 'The reset has been sent for approval. Nothing changes until it is approved.')
   }
 
   if (!user) {
@@ -280,16 +294,54 @@ export function UserDetailPage() {
             <button type="button" className="button" disabled={busy} onClick={sendResetLink}>
               Send a password reset link
             </button>
-            {user.two_factor?.enabled && (
+            {user.two_factor?.enabled && !user.two_factor.required && (
               <button type="button" className="button" disabled={busy} onClick={resetTwoFactor}>
                 Reset two-factor sign-in
               </button>
             )}
           </div>
+          {user.two_factor?.enabled && user.two_factor.required && (
+            <form onSubmit={requestTwoFactorReset} aria-label="Request two-factor reset">
+              <h3>Request a two-factor reset</h3>
+              <p className="muted small">
+                This person must use two-factor sign-in
+                {user.two_factor.required_because?.length
+                  ? ` (${user.two_factor.required_because.join('; ')})`
+                  : ''}
+                , so the reset needs approval: by the Executive Director, or by the designated Board
+                representative when it is the Executive Director&apos;s own reset.
+              </p>
+              <label htmlFor="tf-identity">How did you confirm who is asking?</label>
+              <input
+                id="tf-identity"
+                required
+                minLength={15}
+                value={identityCheck}
+                onChange={(e) => setIdentityCheck(e.target.value)}
+              />
+              <label htmlFor="tf-reason">Why is it needed?</label>
+              <input
+                id="tf-reason"
+                required
+                minLength={10}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+              <button type="submit" className="button primary" disabled={busy}>
+                Send for approval
+              </button>
+              {sentRequest && (
+                <p role="status">
+                  Sent as {sentRequest.number}.{' '}
+                  <Link to={`/approvals/${sentRequest.id}`}>Open the request</Link>
+                </p>
+              )}
+            </form>
+          )}
           <p className="muted small">
             Accounts are never deleted. The reset link goes only to the e-mail address on record;
-            nobody else ever sees the new password. Two-factor can be reset here for ordinary
-            accounts (lost phone); for sensitive roles it needs the server console.
+            nobody else ever sees the new password. Two-factor can be reset directly only for
+            accounts that do not need it; otherwise it goes through approval.
           </p>
         </div>
       )}

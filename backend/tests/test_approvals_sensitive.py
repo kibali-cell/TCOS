@@ -273,6 +273,7 @@ def test_proposal_rules_and_who_may_propose(org, staff):
     assert same.status_code == 201  # not identical: the always-high list differs
 
 
+@pytest.mark.unratified_limits
 def test_ratifying_the_current_numbers_is_allowed_once(org):
     always = sorted(TzsLimitPolicy.objects.get(version_number=1).always_high)
     first = propose(org["ac"], low_max=200_000, medium_max=2_000_000, always_high=always)

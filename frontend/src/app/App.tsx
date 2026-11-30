@@ -12,6 +12,8 @@ import { LimitsPage } from '../features/approvals/LimitsPage'
 import { NewRequestPage } from '../features/approvals/NewRequestPage'
 import { RequestDetailPage } from '../features/approvals/RequestDetailPage'
 import { RoleGrantPage } from '../features/approvals/RoleGrantPage'
+import { DevicesPage } from '../features/devices/DevicesPage'
+import { HeldChangesPage } from '../features/devices/HeldChangesPage'
 import { AuditLogPage } from '../features/audit/AuditLogPage'
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage'
 import { LoginPage } from '../features/auth/LoginPage'
@@ -19,6 +21,12 @@ import { ResetPasswordPage } from '../features/auth/ResetPasswordPage'
 import { RequireAuth } from '../features/auth/RequireAuth'
 import { RequirePermission } from '../features/auth/RequirePermission'
 import { RolesPage } from '../features/roles/RolesPage'
+import { BoardRepresentativePage } from '../features/governance/BoardRepresentativePage'
+import { DirectoryPage } from '../features/governance/DirectoryPage'
+import { ReferenceFiguresPage } from '../features/governance/ReferenceFiguresPage'
+import { LocalRequestFormPage, LocalRequestsPage } from '../offline/LocalRequestsPage'
+import { SyncHistoryPage } from '../offline/SyncHistoryPage'
+import { SyncIssuesPage } from '../offline/SyncIssuesPage'
 import { Layout } from './Layout'
 import { ModulePlaceholderPage, NotFoundPage } from './pages'
 
@@ -32,6 +40,11 @@ export function App() {
         <Route element={<Layout />}>
           <Route index element={<DashboardPage />} />
           <Route path="account" element={<AccountPage />} />
+          <Route path="offline/requests" element={<LocalRequestsPage />} />
+          <Route path="offline/requests/new" element={<LocalRequestFormPage />} />
+          <Route path="offline/requests/:id" element={<LocalRequestFormPage />} />
+          <Route path="sync/history" element={<SyncHistoryPage />} />
+          <Route path="sync/issues" element={<SyncIssuesPage />} />
           <Route path="departments/:id/dashboard" element={<DepartmentDashboardPage />} />
           <Route element={<RequirePermission module="users" action="VIEW" />}>
             <Route path="administration/roles" element={<RolesPage />} />
@@ -40,14 +53,23 @@ export function App() {
           </Route>
           <Route element={<RequirePermission module="administration" action="VIEW" />}>
             <Route path="administration/organisation" element={<OrganisationPage />} />
+            <Route path="administration/reference-figures" element={<ReferenceFiguresPage />} />
+            <Route path="directory" element={<DirectoryPage />} />
           </Route>
           <Route element={<RequirePermission module="audit" action="VIEW" />}>
             <Route path="administration/audit" element={<AuditLogPage />} />
             <Route path="administration/access-review" element={<AccessReviewPage />} />
           </Route>
+          <Route element={<RequirePermission module="devices" action="VIEW" />}>
+            <Route path="administration/devices" element={<DevicesPage />} />
+          </Route>
+          <Route element={<RequirePermission module="sync_review" action="VIEW" />}>
+            <Route path="administration/held-changes" element={<HeldChangesPage />} />
+          </Route>
           <Route element={<RequirePermission module="approvals" action="VIEW" />}>
             <Route path="approvals" element={<ApprovalsPage />} />
             <Route path="approvals/limits" element={<LimitsPage />} />
+            <Route path="approvals/board-representative" element={<BoardRepresentativePage />} />
             <Route path="approvals/:id" element={<RequestDetailPage />} />
           </Route>
           <Route element={<RequirePermission module="approvals" action="CREATE" />}>

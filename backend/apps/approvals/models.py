@@ -17,7 +17,9 @@ from django.db.models import F, Q
 GENERAL = "GENERAL"
 ROLE_GRANT = "ROLE_GRANT"
 TZS_LIMITS_CHANGE = "TZS_LIMITS_CHANGE"
-SYSTEM_TYPES = (ROLE_GRANT, TZS_LIMITS_CHANGE)
+BOARD_REP_DESIGNATION = "BOARD_REP_DESIGNATION"
+TWO_FACTOR_RESET = "TWO_FACTOR_RESET"
+SYSTEM_TYPES = (ROLE_GRANT, TZS_LIMITS_CHANGE, BOARD_REP_DESIGNATION, TWO_FACTOR_RESET)
 
 STATUSES = ("DRAFT", "SUBMITTED", "UNDER_REVIEW", "APPROVED", "REJECTED", "CANCELLED")
 OPEN_STATUSES = ("SUBMITTED", "UNDER_REVIEW")
@@ -25,9 +27,10 @@ FINAL_STATUSES = ("APPROVED", "REJECTED", "CANCELLED")
 RISKS = ("LOW", "MEDIUM", "HIGH")
 ACTIONS = ("CREATE", "SUBMIT", "REVIEW", "APPROVE", "REJECT", "CANCEL", "COMMENT", "ESCALATE")
 
-# Drafts may be created offline and synced as pending (Slice 9); decisions never.
+# Drafts may be created offline and synced as pending (Slice 9); decisions never. Requests are
+# read on a device (own and assigned, general type only), so an offline draft can be seen.
 DRAFTS_SYNCABLE = {
-    "offline_read": False,
+    "offline_read": True,
     "offline_write": True,
     "conflict": "NEVER_LAST_WRITE_WINS",
     "classification": "CONFIDENTIAL",
@@ -170,10 +173,18 @@ class ApprovalAction(models.Model):
         raise RuntimeError("The approval history cannot be deleted.")
 
 
+NOTIFICATIONS_SYNCABLE = {
+    "offline_read": True,
+    "offline_write": True,  # mark as read only
+    "conflict": "FIELD_MERGE",
+    "classification": "CONFIDENTIAL",
+}
+
+
 class Notification(models.Model):
     """In-app notice. E-mail is not sent unless a mail server is configured (D-070)."""
 
-    SYNC_POLICY = ONLINE_ONLY
+    SYNC_POLICY = NOTIFICATIONS_SYNCABLE
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications"
@@ -185,6 +196,7 @@ class Notification(models.Model):
     body = models.CharField(max_length=500, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     read_at = models.DateTimeField(null=True, blank=True)
+    version = models.PositiveIntegerField(default=1)  # rises when it is read (sync, Slice 9)
 
     class Meta:
         ordering = ["-created_at"]

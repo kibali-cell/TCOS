@@ -98,7 +98,7 @@ def test_users_must_change_password_before_any_module_access(staff, a_record):
 def test_the_catalogue_lists_every_module_action_and_scope(staff):
     _user, client = staff("ADMINISTRATOR")
     body = client.get("/api/v1/rbac/catalogue/").json()
-    assert len(body["modules"]) == 15 and len(body["actions"]) == 8
+    assert len(body["modules"]) == 17 and len(body["actions"]) == 8
     assert body["scopes"] == ["ALL", "DEPARTMENT", "OWN", "ASSIGNED"]
 
 

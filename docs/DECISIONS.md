@@ -324,3 +324,176 @@ No scanner ships with this release. Every file is recorded `NOT_SCANNED` and the
 ### D-084 Document uploads are online-only; nothing is queued offline
 Consistent with D-H1 and CLAUDE.md rule 13: no file content is held in browser storage, and the upload screen reports a connection failure instead of queueing. Offline attachment is a later decision.
 
+
+## Owner's proposed Board decisions, 26 November 2026 (D-085 to D-087)
+
+Source: the owner's "TCOS Board Decisions, Proposed Draft" PDF and two follow-up messages. **None of this is formally ratified by the Board.** Status words used below: **Direction** (build to it now), **Provisional** (built or recorded, still needs Board ratification), **Outstanding** (not decided or not built).
+
+### D-085 Answers to the 21 Board items (proposed, not ratified)
+
+| # | Subject | Proposed answer | Status |
+|---|---|---|---|
+| 1 | Who manages devices | Administrator registers; Administrator or Executive Director revokes; a user may suspend their own device; reactivation only by an Administrator after a recorded identity check | Direction (built in Slice 8) |
+| 2 | Changes from a revoked device | Quarantined; an independent reviewer decides | Direction (Slice 8 holds and reviews them; applying accepted changes arrives with sync in Slice 9) |
+| 3 | Inactivity lock | 5 minutes | Direction (value exposed in Slice 8; the lock screen arrives with the offline store in Slice 9) |
+| 4 | iPhone tester | One named tester appointed by the Executive Director. The owner has said the founder or the auditor | Outstanding: the name is not recorded here (no personal names in the repository) |
+| 5 | TZS risk limits | Low up to 200,000; Medium 200,001 to 2,000,000; High above 2,000,000; always-High kinds; review after 90 days | **Provisional, not ratified** (D-020, D-066 unchanged) |
+| 6 | Approval by amount | Up to 200k Department Head; 200,001 to 2m Department Head and Finance Approver; 2m to 10m Executive Director and Finance Approver; above 10m the Board | Provisional; routing by amount is built in Slice 11 after ratification |
+| 7 | Hosting region | Tanzania preferred | Outstanding |
+| 8 | Data-protection review | A qualified review before any children's data is stored | Production condition |
+| 9 | E-mail | Organisation-controlled domain, Executive Director owner, designated IT administrator | Outstanding |
+| 10 | Backups | Named backup owner; daily encrypted backups of database and files; weekly off-site copy; monthly restore test; 2FA key stored separately | Production condition (scripts in Slice 12) |
+| 11 | Temporary passwords | Replace with e-mail invitations | Outstanding (needs e-mail) |
+| 12 | Mandatory 2FA | See D-086 | Direction |
+| 13 | 2FA reset for sensitive roles | See D-086 | Direction |
+| 14 | Files | 10 MB and the listed types; malware scanning; encryption at rest; retention schedule | See D-086; Slice 12 and a production blocker |
+| 15 | Password reset | 60 minutes, single use, 3 per hour | Accepted as built |
+| 16 | Permission matrix | Approve the principles only; **do not ratify the D-034 matrix** | D-034 remains under review with the real role owners |
+| 17 | People search | See D-086 | Direction |
+| 18 | Departments | Do not create one department per module; the Executive Director confirms the real structure | Outstanding (D-055 structure unratified) |
+| 19 | Verifying reference figures | Executive Director plus an independent reviewer | Direction (not yet built) |
+| 20 | Clinical and welfare access | Module-specific access for Medical, Social Welfare and Education Officers where needed | Direction |
+| 21 | Acceptance | A user-acceptance checklist before production | Outstanding |
+
+### D-086 Owner's answers to the follow-up questions (proposed, not ratified)
+
+- **Mandatory 2FA (#12).** Required for: Administrator, Executive Director, Board Members, Finance Officer and Finance Approver, HR Officer, Medical Officer, Social Welfare Officer, Education Officer, Department Heads, and any user with access to children's records, staff records, financial information or security administration. Storekeeper and Procurement Officer may be exempt only while their permissions stay limited to routine inventory and procurement work, with no sensitive financial information, staff records or privileged approvals; if their permissions grow, 2FA becomes mandatory. The rule must be **permission-based as well as role-based**, so a new role cannot bypass it. *Not yet built:* today 2FA is a per-role switch (Slice 7). The permission-based rule is outstanding work.
+- **Financial approval (#6).** The **Finance Approver** is a separate designated responsibility, not automatically the Finance Officer role; the Head of Finance normally holds it, with formal delegates. A Finance Officer may prepare and process but never approve their own transactions. **Payroll** and **staff loans and advances** are always High risk and follow dedicated routes (Payroll: prepared and checked by Finance and HR, approved by the Executive Director and an independent Finance Approver. Loans: reviewed by HR and Finance, approved by the Executive Director and an independent Finance Approver). Anyone with a personal interest must declare it and take no part. **Above TZS 10 million** needs a formal Board majority decision at a properly constituted meeting, recorded in TCOS; the Chair alone cannot approve. Provisional until ratified. *Not yet built.*
+- **Board representative for 2FA resets (#13).** Default: the Board Chair. If the Chair is unavailable or affected, the Board formally appoints an alternate. Recognised through a **dedicated, restricted designation in RBAC, with effective dates and audit logging**. The Executive Director cannot appoint themselves or change the designation. An Executive Director's own 2FA reset needs the designated Board representative. Identity verification is always required. *Not yet built.*
+- **Board directory (#17).** Board Members see name, position and department only; no usernames, e-mail addresses or phone numbers through general people search. Administrators and the Executive Director keep full search; Department Heads stay inside their department. *Not yet built.*
+- **File retention (#14).** No single period. Separate schedules at least for: children's personal and safeguarding records; medical records; employee and HR records; financial and accounting records; procurement and inventory documents; general operational documents; audit and security records. The Executive Director coordinates the schedule with department heads, subject to legal and data-protection review. **No automatic deletion** until periods are approved. Support legal holds, documented deletion and secure disposal. *Not yet built.*
+- **Slice 12 security work.** Malware scanning, encryption at rest and backup and restore scripts are developed in Slice 12 and are **production blockers for sensitive information**: they must be completed and tested first.
+- **Slice 8** is approved to proceed.
+
+### D-087 Additional safeguards requested by the owner (to be designed; none built)
+
+1. **Dual authorisation.** Sensitive role assignments and financial approvals need independent approval. (Role grants already go through the Approval Centre, D-066; financial routing is Slice 11.)
+2. **Emergency access.** A controlled "break-glass" procedure with automatic alerts and retrospective review. Not designed yet.
+3. **Child safeguarding.** Access to children's records is purpose-limited and auditable. Must be in place before the children module (Phase Two).
+4. **Business continuity.** A tested recovery process for failure of the hosting provider, database or internet connection. Slice 12 together with backups.
+5. **Governance oversight.** Periodic Board reports on access changes, security incidents, financial approvals and safeguarding-related activity. Not designed yet; the audit log already holds the raw material.
+
+**Implementation order proposed:** Slice 8 devices (now); then the small governance changes (people-search narrowing, two-person verification of reference figures, the Board-representative designation and the 2FA-reset request, permission-based 2FA); then Slices 9 to 12 as planned, with safeguards 2 to 5 designed before Slice 12.
+
+### D-088 Owner's answers of 27 November 2026 (proposed, not ratified)
+
+- **iPhone tester (D-085 #4).** The founder or the auditor. No named person yet: the Executive Director still has to name one individual before Slice 10 is tested on a real iPhone. Until then iPhone behaviour is **unverified**.
+- **Slice 12 security work.** Accepted as proposed: malware scanning, file encryption at rest and backup/restore scripts are built in Slice 12 and are **production blockers** for sensitive data.
+- **Safeguards 1 to 5 (D-087)** are kept as listed; none is built yet. Dual authorisation already covers sensitive role grants (D-066); the rest is designed before Slice 12.
+
+## Slice 8: Device registry, enrolment and revocation (decisions D-089 to D-094)
+
+### D-089 Proof of possession: a signed server challenge (mechanism)
+
+- At enrolment the browser makes an **ECDSA P-256** key pair with Web Crypto, **non-extractable** (the private key can sign but can never be read out, even by the page). Only the public key (base64 SPKI) is sent. Signatures are Web Crypto raw `r||s` (64 bytes), SHA-256.
+- Enrolment: the person signs in, enters the one-time code, and signs `tcos-device-enrol:<code>`. The server checks the signature with the public key it was just given, so the code and the key are bound.
+- Later (link a session, check in, send held changes): the device asks for a **challenge** (random 192-bit nonce, 120-second life, single use, consumed even when the signature is bad) and signs `tcos-device-proof:<device id>:<nonce>`. A stolen password or session cannot do this. Challenges are handed out for unknown device ids too (no way to learn which ids exist) and are throttled (10 per device per minute).
+- Checked against a **real Chrome** (Web Crypto output accepted by the server's verifier; tampered message refused; private key not exportable).
+- **Not covered:** an attacker who controls the device while it is unlocked can still use the key. The key stops copying, not misuse in place.
+
+### D-090 Device life cycle
+
+States: waiting to be enrolled, active, **suspended**, revoked, lease expired. (`SUSPENDED` is added to the SCHEMA states by D-085 #1.)
+
+- Administrator registers a device and receives a **one-time enrolment code** (12 characters without look-alike letters, shown once, stored only as a SHA-256 hash, valid 24 hours, a new code retires older ones). Every wrong, used or expired code gives the same answer and is audited.
+- **Revoke** (Administrator or Executive Director; reason required): ends every session of the device at once, queues a wipe instruction, final. A revoked device is registered again from scratch.
+- **Suspend**: a person suspends their own device (lost phone); the Administrator or Executive Director can also revoke. Reactivation of a suspended or expired device is **Administrator only**, needs a **recorded identity check** (note of at least 10 characters), and an Administrator **cannot reactivate their own device**.
+- **Lease** (default 7 days, `TCOS_DEVICE_LEASE_DAYS`): each check-in renews it. An expired device is marked expired, told to wipe, and must be reactivated. An Administrator may extend a lease by 1 to 30 days. Revoked devices never get their lease renewed.
+- **Deactivating a user revokes all their devices.** Password reset and every "end sessions" path already end sessions, device sessions included.
+- Inactivity lock time is 5 minutes (`TCOS_INACTIVITY_LOCK_SECONDS`, D-085 #3). The setting is reported to the client; the lock screen itself belongs to Slice 10.
+
+### D-091 Permissions for devices
+
+New modules `devices` and `sync_review` (both **sensitive**, so granting them to a role goes through the Approval Centre). Defaults: **Administrator** devices VIEW, CREATE, EDIT, APPROVE; **Executive Director** devices VIEW, EDIT (can revoke, cannot register or reactivate); both roles `sync_review` VIEW and APPROVE. Existing installs get these grants by migration `rbac 0004`; it only adds, never changes or removes. These grants join the unratified D-034 matrix (flagged for the role owners). `APPROVE` on `devices` and `sync_review` is scope ALL because these decisions are not routed through an approval chain; independence is enforced by D-093.
+
+### D-092 Sessions, offline permission and logout
+
+- `user_session.device_id` ties a login session to a **proven** device. Enrolment links the enrolling session; later sign-ins link through the challenge. Revocation or suspension ends those sessions immediately.
+- `/auth/me/` returns `device {registered, device_id, offline_allowed, lock_after_seconds}`. **Offline is allowed only on a registered, active device whose key was proven for this session.** Any other browser can sign in online but is never offline-enabled.
+- Logout now answers **200** with `{clear_local_data, clear_key_material}` instead of 204: unregistered browsers are told to clear local data; registered devices may keep their (future) encrypted store but always drop unlocked key material.
+- If a person suspends or revokes the very device they are using, the browser session is cleared cleanly.
+
+### D-093 Changes from a blocked device are held, and an independent person decides
+
+A revoked, suspended or expired device may send its changes to one endpoint that **stores and never applies** them (proof of the device key required; resending is idempotent by mutation id; 64 KB per change, 100 per batch). A reviewer with `sync_review` APPROVE accepts or discards with a written reason. **Not independent, and refused:** the device's own user, the person who registered it, and the person who revoked or suspended it. **Accepting only records the decision.** Applying an accepted change to a record needs the sync engine and arrives in Slice 9. The same table feeds the SCHEMA's `sync_mutation` QUARANTINED status then.
+
+### D-094 Web Crypto needs a secure context; the key store
+
+`crypto.subtle` exists only on HTTPS or `localhost`. Production must therefore be served over HTTPS (already required). The key is kept as a non-extractable `CryptoKey` in IndexedDB; this holds no institutional data. Rule 13 (nothing sensitive in unprotected browser storage) is respected because a non-extractable key cannot be read; the encrypted data store is Slice 10. A wipe instruction deletes the key from the browser.
+
+### D-095 People search has three tiers
+
+Administrator and Executive Director (users VIEW, scope ALL) get the full search by name and username. A **Board Member** (no `users.VIEW`) gets a restricted directory: name, position and department only, searched on those three fields, and usernames are stripped from every organisation response for such a viewer. **Department Heads** stay within their authorised scope. Open: the HR Officer still holds `users VIEW ALL` (full list); not changed without the owner's decision.
+
+### D-096 Two-factor is required by permission, not only by role
+
+`twofactor.required_reasons(user)` is the single rule. 2FA is mandatory if any of these holds: the account flag; a role flagged "requires two-factor"; **the combined live permissions of all the person's roles are sensitive** (`sensitivity_of`: administration, children, social welfare, medical, finance, HR, users, audit, devices, sync review, education, plus manage-users, delete and export, plus decision rights beyond assigned/own scope); head of a department; designated Board representative. A **new role therefore cannot bypass it**: it is judged by what it can do. Switch `TCOS_PERMISSION_2FA` is True in base settings and **off only in the test settings** so older role tests stay readable; a test fails if dev or prod turn it off. Donors are not in the list (open question). A person who is required but has no 2FA set up is blocked from everything except 2FA set-up.
+
+### D-097 Reference figures need two separate verifications
+
+A figure becomes `is_verified` only when **both** an Executive Director and an independent reviewer have verified it. Each gives written evidence (15+ characters) and re-enters their password. The reviewer is a Board Member who is not the ED and did not last change the number; one person cannot give both. Both names, evidences and the verification date are stored (`ReferenceFigureVerification`) and audited. Changing the number voids existing verifications. Reviewer role is one constant (`REVIEWER_ROLE`); an external auditor role can replace it if the owner wants. Figures 85/42/43/15 remain **unverified** until this is done by real people.
+
+### D-098 Designated Board representative
+
+`BoardRepresentative` (primary or alternate; effective from/to; reason; request number; approver; end details). Appointed or ended **only through the Approval Centre**: requested by an Administrator or a Board Member, approved by a different Board Member; the Executive Director cannot request, approve or end it; nobody nominates themselves; the designee must be an active Board Member. Dates are checked at decision time. Audited (`BOARD_REP_DESIGNATED`, `BOARD_REP_ENDED`).
+
+### D-099 Two-factor reset goes through approval
+
+For anyone whose 2FA is required, the direct administrator reset is refused. An administrator (users MANAGE_USERS) files a request with an identity check and reason; the **Executive Director** approves; for the **ED's own reset** the approver is the **designated Board representative**, and the ED can never approve their own. On approval the 2FA record and recovery codes are removed and all the person's sessions end (`TWO_FACTOR_RESET_APPROVED`). The server console command `reset_two_factor` remains as documented break-glass. Direct reset still exists for accounts that do not require 2FA.
+
+### D-100 Owner instructions of 27 and 28 Nov 2026
+
+1. **iPhone tester (Slice 10): outstanding.** The ED must formally appoint one named internal staff member; the founder or auditor only if the ED chooses them. Not assumed. Awaiting the full name.
+2. **Order:** governance first (this delivery), reviewed, **then Slice 9**. Slice 9 has not been started.
+3. **Slice 12 production blockers stay mandatory**: malware scanning, encryption at rest, backup and restore testing.
+4. Approval to develop is **not** approval to put real sensitive data into production.
+
+### D-101 Slice 9: how synchronisation decides what a device gets
+
+Pull is worked out from three things: the change log (what changed after the device's cursor), the person's permissions **now**, and a per-device ledger of what was sent. A record that comes into scope sends itself; one that leaves scope is sent as a purge instruction; an archived one as a tombstone; first sync or an unreadable cursor gives a full snapshot. The cursor is `<change number>.<pull number>`: the ledger only counts a record as held after the device's next request proves it received the earlier answer, so a lost response is simply sent again and nothing is skipped. Change-log appends take a transaction-level advisory lock (after the audit chain lock, always in that order) so sequence order is commit order.
+
+### D-102 The change log is written by model signals, not by each service function
+
+SCHEMA 8A said service functions append to the log. Signals on the registered models do the same inside the same transaction and cannot be forgotten by a new code path; the one bulk insert (notifications) appends explicitly. The log holds no record content: only type, id, version, field names, source device and who. Marking notifications read is now a service (`mark_read`) so each read is versioned and logged. Requests of system types (2FA reset, Board representative, role grants and so on) are never logged or synced, because their payloads hold sensitive detail.
+
+### D-103 What a device may do (policy registry)
+
+Read: departments, positions, staff assignments (names, position, department only), general approval requests, own notifications. Write: create, edit a draft and **submit** general requests (server resolves the approver; created_offline, origin device and all numbers are server-set), and mark own notifications read. Everything else a device sends is refused (read only) or answered REQUIRES_ONLINE (approve, reject, review, cancel). A change from a device that is blocked or whose lease expired is stored as QUARANTINED and never applied. Conflicts: a stale `base_version` applies nothing and opens a conflict holding the server snapshot and the proposed change; field-level merge only where a policy allows and the changed fields do not overlap. Resolution (keep server, apply mine, edit) is a new mutation, judged like any other.
+
+### D-104 Slice 9 limits, stated honestly
+
+- Accepted quarantined changes are **still recorded, not applied** (D-093). Applying a change made by a now-blocked device is a decision the owner should make (re-check of permissions, who signs). Not built.
+- The Slice 8 `QuarantinedChange` table remains the reviewers' store; the same change also gets a QUARANTINED mutation row. Folding them into one is deferred.
+- The change log is not seeded for records that existed before Slice 9; the ledger finds them at first pull.
+- Rate limit is counted from the history table (60 requests a minute per device by default); payload limit 256 KB and 50 changes per push.
+
+
+### D-105 Slice 10: the offline client's local encryption
+
+- **Key design.** A random data key (AES-256-GCM) encrypts every local record, queued change and cached profile. The data key is stored only **wrapped** (encrypted) by a key derived from the person's password. After unlocking, the data key is held in memory as a **non-extractable** Web Crypto key. Locking, sign-out and a page reload drop it. Each record is sealed with the user id, record type and record id as authenticated data, so a record copied into another slot fails to open.
+- **PBKDF2-HMAC-SHA-256, 600,000 iterations, not Argon2id.** Argon2id is stronger against graphics-card guessing, but the browser has no built-in Argon2; it would need a WebAssembly library as a new dependency that has to be vetted and updated. PBKDF2 is built into every browser, has no dependency, and the iteration count is stored with the key so it can be raised later (the key is re-wrapped at the next sign-in). Revisit if the owner wants Argon2id. Weak passwords stay the main risk; the server's password rules apply to the same password.
+- **Password change** re-wraps the same data key under the new password, so local data survives. If the stored key cannot be opened after an online sign-in (password changed elsewhere), the old local data is **erased** and a fresh vault is made, and the person is warned. Unsynced changes in that case are lost; this is stated on screen.
+- **Wrong-password handling:** none for the first two; then 1 s, 2 s, 4 s ... up to 60 s; the local data is erased after 10 wrong passwords in a row (set in code, not by the person). Inactivity lock follows the server setting but never below 30 seconds.
+- **Offline start.** The app opens offline only on a registered device with a vault: the page shell comes from the service worker, then the password unlocks an encrypted copy of the person's profile and permissions. No password, no data. Nothing sensitive is in localStorage, sessionStorage, cookies or the cache.
+- **Edits to an unsent request are folded into its queued create**, so the server sees one change, not a chain. A submit stays a separate change so the approval history shows it.
+- **Honest limits.** These rules run in the browser. A tampered browser can ignore the lock, the lease and the wipe; the server remains the authority and refuses blocked devices, but data already on a stolen unlocked device is only as safe as the password. iPhone Safari may evict site data for sites not used for a while and has no background sync; changes are sent when the app is opened. Neither was tested on a real iPhone (the iPhone tester is still to be appointed).
+
+### D-106 Slice 11: risk levels stay provisional until ratified, and then any amount is HIGH
+
+The owner has not supplied real TZS thresholds. Until a Board Member or the Executive Director (not the proposer) ratifies a set of limits, the server treats **any request with an amount as HIGH** and the limits screen says so. A request with no amount and not in an always-high kind is LOW. The provisional 200,000 and 2,000,000 tiers are kept as the starting proposal only; they take effect when ratified (D-020, D-066). The risk level is set by the server at submission; a device that sends one is told it must be done online and nothing is stored.
+
+### D-107 Slice 11: fresh online re-authentication for HIGH-risk decisions
+
+A HIGH-risk approve or reject needs one of: the approver's password with the decision, a current authenticator code with the decision, or a confirmation made through `POST /api/v1/auth/reauth/` within the last `TCOS_REAUTH_MINUTES` (default 5). The time is kept in the server-side session, so it cannot be claimed by a client and ends with the session. A confirmation by one person never helps another. Failed and successful confirmations are audited (`REAUTH_FAILED`, `REAUTH_CONFIRMED`). Recovery codes are not accepted for this. All of it needs a live connection; nothing about it can be queued.
+
+### D-108 Slice 11: what a device can never send
+
+Any push that carries an approver, a decision, a status other than SUBMITTED, a step, a risk level, a request number, a requester or department, or that targets a decision record (`ApprovalAction`, `ApprovalAssignee`, `TzsLimitPolicy`), or that tries to cancel, is answered REQUIRES_ONLINE and **nothing is stored or changed**. This is the same answer in every case, so the device shows one plain message. Submitting still works: the server runs the normal submit, picks the approvers from the organisation **as it is when the change arrives**, writes "submitted from a device after working offline" into the request history, and tells the approvers the request arrived from an offline device. Separation of duties is unchanged: the requester can never review, approve or reject, however it was raised.
+
+### D-109 Slice 11: the reusable pending-only policy for financial records
+
+`apps/sync/pending_only.py` gives every Phase Two financial record the same offline rules: it is created as `PENDING_APPROVAL` with `created_offline` and the origin device set by the server; a device cannot send a status, approver, approval time, number, balance or posted flag; edits from a device are allowed only while pending and only by the person who raised it; the only way to become `APPROVED` is `approve_record`, an online function that refuses the person who raised the record. The database also refuses an approved record with no approver or approved by its own creator. It is proved with a test-only model (`LedgerEntry` in `tests/rbac_testapp`), which is not in the product.
+
+### D-110 Slice 11: accepting a held change applies it, or it stays held (replaces the limit in D-104)
+
+An independent reviewer's "Accept" now applies the change **through exactly the same checks as a push**, as the device's own user: that person's permissions now, the record's version, the policy for the record type, decisions refused, approvers chosen by the server. If any check fails (the person is inactive, the record moved on, it is a decision, the earlier change it depends on has not been accepted), nothing is applied, the change stays held, the reviewer is told why in plain words and the attempt is audited (`QUARANTINE_APPLY_REFUSED`). A successful accept is audited (`QUARANTINE_APPLIED`) and its sync history row is updated. Held changes are reviewed in order (a create before the submit that depends on it). The reviewer must still not be the device's user nor the person who registered, suspended or revoked it. **Owner question:** is it acceptable that accepting a held change applies it as the original person, with the reviewer recorded as the one who allowed it? The alternative is to require the person to re-enter it online.

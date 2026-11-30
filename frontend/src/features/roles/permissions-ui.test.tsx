@@ -111,6 +111,7 @@ describe('navigation follows permissions', () => {
         { code: 'PROJECT_MANAGER', name: 'Project Manager', department: 'Department A' },
       ]),
       'GET /auth/sessions/': { body: { results: [] } },
+      'GET /devices/mine/': { body: { results: [] } },
     })
     renderAt('/account')
 

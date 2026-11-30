@@ -17,6 +17,8 @@ from tests.approvals_helpers import draft_and_submit, new_department
 TABLES = {
     "audit_auditevent": "audit_event_no_truncate",
     "approvals_approvalaction": "approval_action_no_truncate",
+    "sync_change": "sync_change_no_truncate",
+    "sync_event": "sync_event_no_truncate",
 }
 
 

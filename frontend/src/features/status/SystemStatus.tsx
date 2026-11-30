@@ -3,10 +3,7 @@ import { useEffect, useState } from 'react'
 import { ApiError, api } from '../../lib/api'
 
 type State =
-  | { kind: 'loading' }
-  | { kind: 'ok' }
-  | { kind: 'database-unavailable' }
-  | { kind: 'unreachable' }
+  { kind: 'loading' } | { kind: 'ok' } | { kind: 'database-unavailable' } | { kind: 'unreachable' }
 
 interface Health {
   status: string

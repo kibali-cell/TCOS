@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 
 import { ApiError, api, fieldErrors } from '../../lib/api'
+import * as vault from '../../offline/vault'
 
 interface Props {
   forced: boolean
@@ -31,6 +32,10 @@ export function ChangePasswordForm({ forced, onChanged }: Props) {
         method: 'POST',
         body: { current_password: current, new_password: next },
       })
+      // Re-wrap the local data key under the new password (local data stays readable).
+      if (vault.isUnlocked()) {
+        await vault.changePassword(vault.userId(), current, next).catch(() => false)
+      }
       setCurrent('')
       setNext('')
       setConfirm('')

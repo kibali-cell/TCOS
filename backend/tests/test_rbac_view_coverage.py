@@ -16,6 +16,11 @@ EXPLICITLY_OPEN = {
     "apps.accounts.views.LoginTwoFactorView",
     "apps.accounts.views.ForgotPasswordView",
     "apps.accounts.views.ResetPasswordView",
+    # Slice 8: the device's signature over a fresh single-use server challenge is the
+    # credential. Refusals are audited and challenges are throttled.
+    "apps.devices.views.ChallengeView",
+    "apps.devices.views.CheckInView",
+    "apps.devices.views.QuarantineSendView",
 }
 SIGNED_IN_ONLY = {  # IsSignedIn: the user's own account, no module permission applies
     "apps.accounts.views.LogoutView",
@@ -24,11 +29,24 @@ SIGNED_IN_ONLY = {  # IsSignedIn: the user's own account, no module permission a
     "apps.accounts.views.EndOtherSessionsView",
     "apps.accounts.views.SessionDetailView",
     "apps.accounts.views.PasswordChangeView",
+    "apps.accounts.views.ReauthView",
     "apps.accounts.views.TwoFactorStatusView",
     "apps.accounts.views.TwoFactorEnrolView",
     "apps.accounts.views.TwoFactorConfirmView",
     "apps.accounts.views.TwoFactorDisableView",
     "apps.accounts.views.TwoFactorRecoveryCodesView",
+    "apps.devices.views.MyDevicesView",
+    "apps.devices.views.EnrolView",
+    "apps.devices.views.SuspendOwnView",
+    "apps.devices.views.LinkSessionView",
+    # Slice 9: a person's own synchronisation. Records are scoped by the central RBAC engine
+    # inside the sync policies, and a device must be the one the session was proven to be.
+    "apps.sync.views.PullView",
+    "apps.sync.views.PushView",
+    "apps.sync.views.ConflictListView",
+    "apps.sync.views.ConflictResolveView",
+    "apps.sync.views.MyHistoryView",
+    "apps.sync.views.MyMutationsView",
 }
 
 

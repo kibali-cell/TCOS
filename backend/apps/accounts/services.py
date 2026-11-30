@@ -576,6 +576,10 @@ def set_user_status(actor: User, user: User, new_status: str, reason: str = "") 
     )
     if new_status != User.Status.ACTIVE:
         end_all_sessions(user, UserSession.EndReason.USER_DEACTIVATED, actor=actor)
+        # Slice 8: a deactivated person's registered devices are revoked and wiped on contact.
+        from apps.devices.services import revoke_all_for_user
+
+        revoke_all_for_user(user, actor, "The account was deactivated.")
     return user
 
 

@@ -16,6 +16,7 @@ urlpatterns = [
         views.TwoFactorRecoveryCodesView.as_view(),
         name="auth-2fa-recovery-codes",
     ),
+    path("reauth/", views.ReauthView.as_view(), name="auth-reauth"),
     path("logout/", views.LogoutView.as_view(), name="auth-logout"),
     path("me/", views.MeView.as_view(), name="auth-me"),
     path("sessions/", views.SessionListView.as_view(), name="auth-sessions"),

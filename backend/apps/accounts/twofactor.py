@@ -4,8 +4,8 @@
 * A code is accepted once only: the time step it belongs to is remembered.
 * Recovery codes are random, shown once, kept as SHA-256 hashes and work once each.
 * Turning it off, or making new recovery codes, asks for the password and a current code.
-* A role can require two factor. A person who needs it but has not set it up can do nothing
-  except set it up (``setup_blocked``).
+* Two factor is required by permission, not only by role (``required_reasons``, D-096). A
+  person who needs it but has not set it up can do nothing except set it up (``setup_blocked``).
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from urllib.parse import quote
 import segno
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.exceptions import ValidationError as ApiValidationError
@@ -77,29 +78,87 @@ def is_enabled(user: User) -> bool:
     return TwoFactor.objects.filter(user=user, confirmed_at__isnull=False).exists()
 
 
-def is_required(user: User) -> bool:
-    if user.two_factor_required:
-        return True
+# Modules beyond the sensitive ones whose records are personal data about children (D-096).
+TWO_FACTOR_EXTRA_MODULES = {"education": "see children's education records"}
+
+
+def _live_role_ids(user: User) -> list:
     from apps.rbac.models import UserRole
 
     today = timezone.localdate()
-    return (
-        UserRole.objects.filter(
-            user=user,
-            revoked_at__isnull=True,
-            role__is_active=True,
-            role__requires_two_factor=True,
-        )
-        .filter(valid_to__isnull=True)
-        .exists()
-        or UserRole.objects.filter(
-            user=user,
-            revoked_at__isnull=True,
-            role__is_active=True,
-            role__requires_two_factor=True,
-            valid_to__gte=today,
-        ).exists()
+    rows = UserRole.objects.filter(user=user, revoked_at__isnull=True, role__is_active=True).filter(
+        Q(valid_from__isnull=True) | Q(valid_from__lte=today)
     )
+    rows = rows.filter(Q(valid_to__isnull=True) | Q(valid_to__gte=today))
+    return list(rows.values_list("role_id", flat=True))
+
+
+def required_reasons(user: User) -> list[str]:
+    """Why two-factor sign-in is required of this person. Empty means it is not (D-096).
+
+    The rule follows what a person can DO, not only which role carries the label, so a newly
+    created role cannot be used to avoid it:
+    * an account flag or a role flag (``requires_two_factor``);
+    * any live role that reaches sensitive data or privileged operations (the same rule that makes
+      a role sensitive for granting, plus children's education records);
+    * heading a department, or holding a department-head position;
+    * being the designated Board representative.
+    """
+    if not (user and user.is_authenticated):
+        return []
+    reasons: list[str] = []
+    if user.two_factor_required:
+        reasons.append("Required for this account")
+    role_ids = _live_role_ids(user)
+    if role_ids:
+        from apps.rbac.models import Role, RolePermission
+        from apps.rbac.services import sensitivity_of
+
+        flagged = Role.objects.filter(pk__in=role_ids, requires_two_factor=True)
+        reasons += [
+            f"The role {name} requires it" for name in flagged.values_list("name", flat=True)
+        ]
+        grants = list(
+            RolePermission.objects.filter(role_id__in=role_ids).values_list(
+                "permission__module", "permission__action", "scope"
+            )
+        )
+        reasons += sensitivity_of(grants)
+        for module, text in TWO_FACTOR_EXTRA_MODULES.items():
+            if any(g[0] == module for g in grants):
+                reasons.append(f"Can {text} ({module})")
+    from apps.organisation.models import Department, StaffAssignment
+
+    if Department.objects.filter(head=user, is_archived=False).exists() or (
+        StaffAssignment.objects.filter(
+            user=user, end_date__isnull=True, position__is_department_head_position=True
+        ).exists()
+    ):
+        reasons.append("Heads a department")
+    if board_representative_now(user):
+        reasons.append("Is the designated Board representative")
+    return sorted(set(reasons))
+
+
+def board_representative_now(user: User) -> bool:
+    from apps.accounts.board import is_active_representative
+
+    return is_active_representative(user)
+
+
+def is_required(user: User) -> bool:
+    if not getattr(settings, "TCOS_PERMISSION_2FA", True):
+        # Test-suite switch only (see settings_test). Production settings never turn it off.
+        if not (user and user.is_authenticated):
+            return False
+        return bool(user.two_factor_required) or _flagged_role_only(user)
+    return bool(required_reasons(user))
+
+
+def _flagged_role_only(user: User) -> bool:
+    from apps.rbac.models import Role
+
+    return Role.objects.filter(pk__in=_live_role_ids(user), requires_two_factor=True).exists()
 
 
 def setup_blocked(user: User) -> bool:
@@ -111,12 +170,39 @@ def setup_blocked(user: User) -> bool:
     return is_required(user)
 
 
+@transaction.atomic
+def reset_approved(*, request_number, requester, approver, user, identity_check, reason) -> None:
+    """Reset run by an approved request (D-099). The person must set it up again at the next
+    sign-in because it is required of them. All their sessions end."""
+    from . import services
+    from .models import UserSession
+
+    TwoFactor.objects.filter(user=user).delete()
+    RecoveryCode.objects.filter(user=user).delete()
+    services.end_all_sessions(user, UserSession.EndReason.PASSWORD_CHANGED, actor=approver)
+    audit(
+        audit_events.TWO_FACTOR_RESET_APPROVED,
+        actor=approver,
+        object_type="accounts.User",
+        object_id=user.pk,
+        department_id=user.department_id,
+        metadata={
+            "request_number": request_number,
+            "requested_by": requester.username,
+            "approved_by": approver.username,
+            "identity_check": identity_check[:300],
+            "reason": reason[:300],
+        },
+    )
+
+
 def status_payload(user: User) -> dict:
     enabled = is_enabled(user)
     required = is_required(user)
     return {
         "enabled": enabled,
         "required": required,
+        "required_because": required_reasons(user) if required else [],
         "setup_required": required and not enabled,
         "recovery_codes_left": RecoveryCode.objects.filter(user=user, used_at__isnull=True).count()
         if enabled
@@ -301,10 +387,11 @@ def reset_for(actor: User | None, user: User, reason: str = "") -> None:
     if actor is not None:
         if actor.pk == user.pk:
             raise PermissionDenied("You cannot reset your own two-factor set-up.", "self_reset")
-        if services._holds_sensitive_role(user):
+        if services._holds_sensitive_role(user) or is_required(user):
             raise PermissionDenied(
-                "This person holds a sensitive role, so their two-factor set-up can only be reset "
-                "from the server console by the server operator.",
+                "Two-factor sign-in is required of this person, so a reset needs an approval "
+                "request (identity check, then the Executive Director's approval). In an "
+                "emergency the server operator can reset it from the server console.",
                 "sensitive_account",
             )
     TwoFactor.objects.filter(user=user).delete()

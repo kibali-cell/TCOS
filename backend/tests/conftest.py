@@ -21,6 +21,26 @@ def private_storage(settings, tmp_path):
     settings.TCOS_PRIVATE_STORAGE_ROOT = str(tmp_path / "private_files")
 
 
+@pytest.fixture(autouse=True)
+def ratified_tzs_limits(request, monkeypatch):
+    """Most tests are about workflow, not about the provisional-limits rule (Slice 11): they see
+    the active tiers as ratified (in memory only; nothing is written). Tests of that rule are
+    marked ``unratified_limits`` and see the real, provisional state."""
+    if request.node.get_closest_marker("unratified_limits"):
+        return
+    from apps.approvals import limits
+
+    real = limits.active_policy
+
+    def ratified():
+        policy = real()
+        if policy is not None:
+            policy.is_ratified = True
+        return policy
+
+    monkeypatch.setattr(limits, "active_policy", ratified)
+
+
 @pytest.fixture
 def make_user(db):
     counter = itertools.count(1)

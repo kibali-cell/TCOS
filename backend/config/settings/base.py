@@ -38,6 +38,8 @@ INSTALLED_APPS = [
     "apps.approvals",
     "apps.audit",
     "apps.dashboard",
+    "apps.devices",
+    "apps.sync",
     # Phase Two and later apps are intentionally not created yet.
 ]
 
@@ -164,7 +166,29 @@ TCOS_RESET_MAX_PER_ACCOUNT_HOUR = env.int("TCOS_RESET_MAX_PER_ACCOUNT_HOUR", def
 TCOS_RESET_MAX_PER_IP_HOUR = env.int("TCOS_RESET_MAX_PER_IP_HOUR", default=20)
 
 # --- Two-factor sign-in ---------------------------------------------------------------
+# Devices (Slice 8). The lock time is a value the app reads; the lock screen arrives with the
+# offline store in Slice 10.
+TCOS_DEVICE_LEASE_DAYS = env.int("TCOS_DEVICE_LEASE_DAYS", default=7)
+TCOS_DEVICE_ENROLMENT_HOURS = env.int("TCOS_DEVICE_ENROLMENT_HOURS", default=24)
+TCOS_DEVICE_CHALLENGE_SECONDS = env.int("TCOS_DEVICE_CHALLENGE_SECONDS", default=120)
+TCOS_INACTIVITY_LOCK_SECONDS = env.int("TCOS_INACTIVITY_LOCK_SECONDS", default=300)
+
+# How long a confirmed identity counts for high-risk decisions (Slice 11).
+TCOS_REAUTH_MINUTES = env.int("TCOS_REAUTH_MINUTES", default=5)
 TCOS_2FA_ISSUER = env("TCOS_2FA_ISSUER", default="TCOS Tuleeni")
+# D-096: two-factor is required by what a person can do. Never turn this off in production;
+# the automated tests switch it off in one place so older role tests stay readable.
+TCOS_PERMISSION_2FA = True
+
+# Synchronisation (Slice 9).
+TCOS_SYNC_PROTOCOL_VERSION = 1
+TCOS_SYNC_MIN_PROTOCOL_VERSION = 1
+TCOS_SYNC_PAGE_SIZE = env.int("TCOS_SYNC_PAGE_SIZE", default=100)
+TCOS_SYNC_MAX_MUTATIONS = env.int("TCOS_SYNC_MAX_MUTATIONS", default=50)
+TCOS_SYNC_MAX_BODY_BYTES = env.int("TCOS_SYNC_MAX_BODY_BYTES", default=256 * 1024)
+TCOS_SYNC_MAX_REQUESTS_PER_MINUTE = env.int("TCOS_SYNC_MAX_REQUESTS_PER_MINUTE", default=60)
+# D-H1: child-sensitive records stay off devices unless the owner decides otherwise.
+TCOS_SYNC_CHILD_SENSITIVE = False
 # Key that encrypts two-factor secrets in the database (32 random bytes, URL-safe base64).
 # Generate with: openssl rand -base64 32 | tr '+/' '-_'
 # Development and tests derive one from SECRET_KEY when this is empty; production refuses to.

@@ -34,6 +34,8 @@ MODULES = (
     ("approvals", "Approval Centre"),
     ("audit", "Audit Log"),
     ("users", "Users, Roles and Permissions"),
+    ("devices", "Registered Devices"),
+    ("sync_review", "Review of Changes from Blocked Devices"),
 )
 MODULE_CODES = tuple(code for code, _ in MODULES)
 
@@ -52,6 +54,8 @@ SENSITIVE_MODULES = {
     "hr": "see staff personal records",
     "users": "see or manage users and roles",
     "audit": "read the audit log",
+    "devices": "register, revoke or reactivate devices that hold institutional data",
+    "sync_review": "decide whether changes from a blocked device are accepted",
 }
 SENSITIVE_ACTIONS = {
     "MANAGE_USERS": "manage users and roles",

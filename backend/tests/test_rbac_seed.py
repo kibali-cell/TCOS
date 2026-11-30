@@ -43,12 +43,18 @@ DEFAULT_MATRIX = {
         "approvals": "CREATE:OWN VIEW:ALL APPROVE:ASSIGNED REJECT:ASSIGNED",
         "audit": "VIEW:ALL",
         "users": "VIEW:ALL",
+        # Slice 8, D-085 #1 and #2: may revoke a device and review held changes.
+        "devices": "VIEW:ALL EDIT:ALL",
+        "sync_review": "VIEW:ALL APPROVE:ALL",
     },
     "ADMINISTRATOR": {
         "users": "VIEW:ALL CREATE:ALL EDIT:ALL DELETE:ALL MANAGE_USERS:ALL",
         "administration": "VIEW:ALL CREATE:ALL EDIT:ALL DELETE:ALL",
         "audit": "VIEW:ALL",
         "approvals": "VIEW:ALL",
+        # Slice 8, D-085 #1: registers, revokes and reactivates devices (after an identity check).
+        "devices": "VIEW:ALL CREATE:ALL EDIT:ALL APPROVE:ALL",
+        "sync_review": "VIEW:ALL APPROVE:ALL",
     },
     "SOCIAL_WELFARE_OFFICER": {
         "social_welfare": "VIEW:ALL CREATE:ALL EDIT:ALL",
@@ -113,7 +119,7 @@ def stored_cells(code):
 
 
 def test_catalogue_has_every_module_and_action(db):
-    assert Permission.objects.count() == len(MODULE_CODES) * len(ACTIONS) == 120
+    assert Permission.objects.count() == len(MODULE_CODES) * len(ACTIONS) == 136
     assert set(Permission.objects.values_list("module", "action")) == {
         (m, a) for m in MODULE_CODES for a in ACTIONS
     }
@@ -141,9 +147,16 @@ def test_no_role_has_blanket_access(db):
             for (m, a) in stored_cells(code)
             if a in ("CREATE", "EDIT", "DELETE") and m != "approvals"
         }
-        assert len(writable) <= 2, (code, writable)  # no role edits across the institution
+        assert len(writable) <= 3, (code, writable)  # no role edits across the institution
     admin_modules = {m for (m, _a) in stored_cells("ADMINISTRATOR")}
-    assert admin_modules == {"users", "administration", "audit", "approvals"}
+    assert admin_modules == {
+        "users",
+        "administration",
+        "audit",
+        "approvals",
+        "devices",
+        "sync_review",
+    }
     for sensitive in ("children", "medical", "finance", "social_welfare", "hr"):
         assert sensitive not in admin_modules
 
@@ -162,7 +175,9 @@ def test_nobody_can_approve_without_the_assigned_scope(db):
     """APPROVE and REJECT are only ever ASSIGNED: the approval chain decides who."""
     for code in ROLE_CODES:
         for (module, action), scope in stored_cells(code).items():
-            if action in ("APPROVE", "REJECT"):
+            # Devices and held changes are not routed through an approval chain: their
+            # decisions are separated by role and by an independence check (D-085 #1, #2).
+            if action in ("APPROVE", "REJECT") and module not in ("devices", "sync_review"):
                 assert scope == "ASSIGNED", (code, module)
 
 

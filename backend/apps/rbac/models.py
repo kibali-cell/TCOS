@@ -5,6 +5,8 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import models
 from django.db.models import F, Q
 
+from apps.core.models import ONLINE_ONLY
+
 from .constants import ACTIONS, SCOPES
 
 
@@ -18,6 +20,8 @@ SCOPE_CHOICES = [(s, s) for s in SCOPES]
 
 class Permission(models.Model):
     """A (module, action) pair. Seeded; extended when later phases add modules."""
+
+    SYNC_POLICY = ONLINE_ONLY
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     module = models.CharField(max_length=60)
@@ -40,6 +44,7 @@ class Permission(models.Model):
 
 
 class Role(models.Model):
+    SYNC_POLICY = ONLINE_ONLY
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     code = models.CharField(max_length=60, unique=True)
     name = models.CharField(max_length=100, unique=True)
@@ -63,6 +68,8 @@ class Role(models.Model):
 
 class RolePermission(models.Model):
     """One independently assigned grant: this role may do `permission` within `scope`."""
+
+    SYNC_POLICY = ONLINE_ONLY
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     role = models.ForeignKey(Role, on_delete=models.CASCADE, related_name="grants")
@@ -90,6 +97,8 @@ class UserRole(models.Model):
 
     Revoking sets ``revoked_at``; rows are kept as history.
     """
+
+    SYNC_POLICY = ONLINE_ONLY
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(
@@ -142,6 +151,8 @@ class UserRole(models.Model):
 
 class RecordGrant(models.Model):
     """Access to one specific record for one action, independent of role scope."""
+
+    SYNC_POLICY = ONLINE_ONLY
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(

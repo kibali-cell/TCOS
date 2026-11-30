@@ -33,9 +33,11 @@ from apps.rbac.permissions import can, filter_queryset
 
 from . import limits
 from .models import (
+    BOARD_REP_DESIGNATION,
     GENERAL,
     OPEN_STATUSES,
     ROLE_GRANT,
+    TWO_FACTOR_RESET,
     TZS_LIMITS_CHANGE,
     ApprovalAction,
     ApprovalAssignee,
@@ -79,6 +81,26 @@ def notify(users, title, body="", request=None):
         seen.add(user.pk)
         rows.append(Notification(user=user, title=title[:200], body=body[:500], request=request))
     Notification.objects.bulk_create(rows)
+    from apps.sync import changelog  # bulk_create sends no signals, so log the new rows here
+
+    for row in rows:
+        changelog.append_for(row, created=True)
+
+
+@transaction.atomic
+def mark_read(user, ids=None) -> int:
+    """Mark the caller's own notifications read. Each change is versioned and logged."""
+    rows = Notification.objects.select_for_update().filter(user=user, read_at__isnull=True)
+    if ids is not None:
+        rows = rows.filter(pk__in=ids)
+    now = timezone.now()
+    count = 0
+    for row in rows:
+        row.read_at = now
+        row.version += 1
+        row.save(update_fields=["read_at", "version"])
+        count += 1
+    return count
 
 
 # --- Numbers -----------------------------------------------------------------------------
@@ -169,12 +191,17 @@ def _candidates(descriptor, request: ApprovalRequest):
         return [head] if head else []
     if kind == "REPORTS_TO":
         return _line_manager_users(request.requester)
+    if kind == "BOARD_REPS":
+        from apps.accounts import board
+
+        return board.representative_users()
     return []
 
 
 def _excluded_ids(request: ApprovalRequest, extra=()) -> set:
     excluded = {request.requester_id, *extra}
-    grantee = request.payload.get("user_id") if request.request_type == ROLE_GRANT else None
+    subject_types = (ROLE_GRANT, BOARD_REP_DESIGNATION, TWO_FACTOR_RESET)
+    grantee = request.payload.get("user_id") if request.request_type in subject_types else None
     if grantee:
         excluded.add(_uuid(grantee))
     return excluded
@@ -250,6 +277,42 @@ def build_route(request: ApprovalRequest) -> list[dict]:
                 "role_codes": codes,
                 "order": 1,
                 "label": label,
+                "source": "SYSTEM",
+                "no_escalation": True,
+            }
+        ]
+    if request.request_type == BOARD_REP_DESIGNATION:
+        # Only the Board decides who represents it. The Executive Director cannot (D-098).
+        return [
+            {
+                "type": "ROLES",
+                "role_codes": [BOARD],
+                "order": 1,
+                "label": "Board Member",
+                "source": "SYSTEM",
+                "no_escalation": True,
+            }
+        ]
+    if request.request_type == TWO_FACTOR_RESET:
+        target_is_ed = request.payload.get("target_is_ed")
+        if target_is_ed:
+            # The Executive Director's own reset is approved by the designated Board
+            # representative, never by the Executive Director (D-098).
+            return [
+                {
+                    "type": "BOARD_REPS",
+                    "order": 1,
+                    "label": "Designated Board representative",
+                    "source": "SYSTEM",
+                    "no_escalation": True,
+                }
+            ]
+        return [
+            {
+                "type": "ROLES",
+                "role_codes": [ED],
+                "order": 1,
+                "label": "Executive Director",
                 "source": "SYSTEM",
                 "no_escalation": True,
             }
@@ -440,7 +503,7 @@ def update_draft(actor, request_id, data: dict) -> ApprovalRequest:
     return request
 
 
-def _submit_locked(actor, request):
+def _submit_locked(actor, request, *, via_sync=False):
     from_status = request.status
     request.request_number = next_request_number()
     policy = limits.active_policy()
@@ -466,13 +529,32 @@ def _submit_locked(actor, request):
     request.submitted_at = timezone.now()
     _touch(request)
     _set_assignees(request, 1, people)
-    _log(request, "SUBMIT", actor, from_status)
-    _audit(audit_events.APPROVAL_SUBMITTED, actor, request, from_status)
+    _log(
+        request,
+        "SUBMIT",
+        actor,
+        from_status,
+        "Submitted from a device after working offline; the approver was chosen by the server "
+        "when it arrived."
+        if via_sync
+        else "",
+    )
+    _audit(
+        audit_events.APPROVAL_SUBMITTED,
+        actor,
+        request,
+        from_status,
+        {"via": "offline_sync"} if via_sync else None,
+    )
     if escalated:
         _record_escalation(request, actor, route[0], escalated)
     notify(
         people,
-        f"{request.request_number} needs your decision",
+        (
+            f"{request.request_number} arrived from an offline device and needs your decision"
+            if via_sync
+            else f"{request.request_number} needs your decision"
+        ),
         f"{request.title} ({request.risk_level} risk)",
         request,
     )
@@ -493,13 +575,13 @@ def _record_escalation(request, actor, entry, label):
 
 
 @transaction.atomic
-def submit(actor, request_id) -> ApprovalRequest:
+def submit(actor, request_id, *, via_sync=False) -> ApprovalRequest:
     request = _locked(request_id)
     _own_draft(actor, request)
     if request.request_type != GENERAL:
         raise StateConflict("This request is raised through its own form.")
     _clean_content({"title": request.title, "kind": request.payload.get("kind", "")})
-    _submit_locked(actor, request)
+    _submit_locked(actor, request, via_sync=via_sync)
     return request
 
 
@@ -540,19 +622,40 @@ def _check_may_decide(actor, request, action_name):
         raise StateConflict("This request is no longer waiting for a decision.")
     if not request.assignees.filter(user=actor, step=request.current_step).exists():
         _forbid("This request is not waiting for your decision.", "not_assigned")
+    index = (request.current_step or 1) - 1
+    if 0 <= index < len(request.route) and request.route[index].get("type") == "BOARD_REPS":
+        from apps.accounts import board
+
+        # The designation must still be in force when the decision is made, not only when the
+        # request was submitted (D-098).
+        if not board.is_active_representative(actor):
+            _forbid("You are no longer the designated Board representative.", "not_representative")
     needed = "APPROVE" if action_name == "REVIEW" else action_name
     if not can(actor, "approvals", needed):
         _forbid("You do not have permission to do that.", "permission_denied")
 
 
-def _reauthenticate(actor, request, password):
-    """HIGH-risk decisions need the approver's password again (D-H4)."""
-    if request.risk_level != "HIGH":
+def _reauthenticate(actor, request, password=None, code=None, fresh=False):
+    """A HIGH-risk decision needs fresh online re-authentication (D-H4): the approver has
+    confirmed their identity within the configured number of minutes (``fresh``), or gives their
+    password, or a current authenticator code, with the decision itself."""
+    if request.risk_level != "HIGH" or fresh:
         return
-    if not password or not actor.check_password(password):
-        raise ValidationError(
-            {"password": ["Enter your password to confirm this high-risk decision."]}
-        )
+    if password and actor.check_password(password):
+        return
+    if code:
+        from apps.accounts import twofactor
+
+        if twofactor.check_code(actor, code):
+            return
+    raise ValidationError(
+        {
+            "password": [
+                "Confirm it is you to make this high-risk decision: enter your password "
+                "(or an authenticator code)."
+            ]
+        }
+    )
 
 
 @_refusable
@@ -575,10 +678,12 @@ def review(actor, request_id, comment="") -> ApprovalRequest:
 
 @_refusable
 @transaction.atomic
-def approve(actor, request_id, comment="", password=None) -> ApprovalRequest:
+def approve(
+    actor, request_id, comment="", password=None, *, code=None, fresh=False
+) -> ApprovalRequest:
     request = _locked(request_id)
     _check_may_decide(actor, request, "APPROVE")
-    _reauthenticate(actor, request, password)
+    _reauthenticate(actor, request, password, code, fresh)
     from_status = request.status
     decided_step = request.current_step
     approvers_so_far = set(
@@ -636,13 +741,15 @@ def approve(actor, request_id, comment="", password=None) -> ApprovalRequest:
 
 @_refusable
 @transaction.atomic
-def reject(actor, request_id, comment="", password=None) -> ApprovalRequest:
+def reject(
+    actor, request_id, comment="", password=None, *, code=None, fresh=False
+) -> ApprovalRequest:
     comment = (comment or "").strip()
     request = _locked(request_id)
     _check_may_decide(actor, request, "REJECT")
     if not comment:
         _invalid("comment", "Say why you are rejecting this request.")
-    _reauthenticate(actor, request, password)
+    _reauthenticate(actor, request, password, code, fresh)
     from_status = request.status
     request.status = "REJECTED"
     request.decided_at = timezone.now()
@@ -718,6 +825,10 @@ def _run_executor(request, approver):
         _execute_role_grant(request, approver)
     elif request.request_type == TZS_LIMITS_CHANGE:
         _execute_tzs_change(request, approver)
+    elif request.request_type == BOARD_REP_DESIGNATION:
+        _execute_board_rep(request, approver)
+    elif request.request_type == TWO_FACTOR_RESET:
+        _execute_two_factor_reset(request, approver)
 
 
 def _run_closed(request, actor):
@@ -747,6 +858,52 @@ def _execute_role_grant(request, approver):
         valid_to=date.fromisoformat(payload["valid_to"]) if payload.get("valid_to") else None,
     )
     notify([user], f"You have been given the role {role.name}", request.request_number, request)
+
+
+def _execute_board_rep(request, approver):
+    from apps.accounts import board
+
+    payload = request.payload
+    if payload["action"] == "END":
+        board.apply_end(
+            request_number=request.request_number,
+            requester=request.requester,
+            approver=approver,
+            payload=payload,
+        )
+        return
+    row = board.apply_designation(
+        request_number=request.request_number,
+        requester=request.requester,
+        approver=approver,
+        payload=payload,
+    )
+    notify(
+        [row.user],
+        "You are now the designated Board representative",
+        request.request_number,
+        request,
+    )
+
+
+def _execute_two_factor_reset(request, approver):
+    from apps.accounts import twofactor
+
+    target = User.objects.get(pk=request.payload["user_id"])
+    twofactor.reset_approved(
+        request_number=request.request_number,
+        requester=request.requester,
+        approver=approver,
+        user=target,
+        identity_check=request.payload["identity_check"],
+        reason=request.description,
+    )
+    notify(
+        [target],
+        "Your two-factor sign-in was reset",
+        "Sign in with your password and set it up again.",
+        request,
+    )
 
 
 def _execute_tzs_change(request, approver):
@@ -825,6 +982,162 @@ def request_role_grant(
             "valid_from": valid_from.isoformat() if valid_from else None,
             "valid_to": valid_to.isoformat() if valid_to else None,
             "reasons": rbac_services.role_sensitivity(role),
+        },
+    )
+    request.save()
+    _log(request, "CREATE", actor, "", step=0)
+    _audit(audit_events.APPROVAL_CREATED, actor, request, "")
+    _submit_locked(actor, request)
+    return request
+
+
+# --- Board representative (D-098) ----------------------------------------------------
+
+
+def _holds(user, code):
+    from apps.accounts import board
+
+    return board.holds_role_code(user, code)
+
+
+@transaction.atomic
+def request_board_rep_change(
+    actor,
+    *,
+    action,
+    reason,
+    user=None,
+    kind="PRIMARY",
+    effective_from=None,
+    effective_to=None,
+    designation=None,
+) -> ApprovalRequest:
+    """Ask the Board to designate, or end the designation of, a Board representative.
+
+    Only an Administrator or a Board Member may ask. The Executive Director cannot ask, and
+    cannot approve (the route is Board Members only)."""
+    from apps.accounts import board
+
+    reason = (reason or "").strip()
+    if len(reason) < 10:
+        _invalid("reason", "Say why, in at least a sentence.")
+    if _holds(actor, ED):
+        _forbid(
+            "The Executive Director cannot appoint or change the Board representative.",
+            "ed_not_allowed",
+        )
+    if not (_holds(actor, "ADMINISTRATOR") or _holds(actor, BOARD)):
+        _forbid("Only an Administrator or a Board Member can ask for this.", "not_allowed")
+    if action == "DESIGNATE":
+        if user is None:
+            _invalid("user", "Choose the Board Member to designate.")
+        if user.pk == actor.pk:
+            _forbid("You cannot nominate yourself.", "self_nomination")
+        board.check_designee(user)
+        start = effective_from or timezone.localdate()
+        if effective_to and effective_to < start:
+            _invalid("effective_to", "The end date cannot be before the start date.")
+        board.check_overlap(kind, start, effective_to)
+        payload = {
+            "action": "DESIGNATE",
+            "user_id": str(user.pk),
+            "user_name": user.full_name,
+            "kind": kind,
+            "effective_from": start.isoformat(),
+            "effective_to": effective_to.isoformat() if effective_to else None,
+            "reason": reason,
+        }
+        title = f"Designate {user.full_name} as Board representative"
+    elif action == "END":
+        if designation is None or designation.ended_at is not None:
+            _invalid("designation", "Choose a designation that is still in force.")
+        payload = {
+            "action": "END",
+            "designation_id": str(designation.pk),
+            "user_id": str(designation.user_id),
+            "user_name": designation.user.full_name,
+            "kind": designation.kind,
+            "reason": reason,
+        }
+        title = f"End the Board representative designation of {designation.user.full_name}"
+    else:
+        _invalid("action", "Unknown action.")
+    if ApprovalRequest.objects.filter(
+        request_type=BOARD_REP_DESIGNATION, status__in=OPEN_STATUSES
+    ).exists():
+        raise StateConflict("A Board representative request is already waiting for a decision.")
+    request = ApprovalRequest(
+        request_type=BOARD_REP_DESIGNATION,
+        title=title,
+        description=reason,
+        requester=actor,
+        department_id=actor.department_id,
+        payload=payload,
+    )
+    request.save()
+    _log(request, "CREATE", actor, "", step=0)
+    _audit(audit_events.APPROVAL_CREATED, actor, request, "")
+    _submit_locked(actor, request)
+    return request
+
+
+# --- Resetting the two-factor set-up of a protected person (D-099) ----------------------
+
+
+@transaction.atomic
+def request_two_factor_reset(actor, *, user, identity_check, reason) -> ApprovalRequest:
+    """Ask for the two-factor set-up of someone who must use it to be reset.
+
+    Needs identity verification recorded in words, the Executive Director's approval, or the
+    designated Board representative's when the person is the Executive Director. The Executive
+    Director can never approve their own reset, and nobody approves a request they made."""
+    from apps.accounts import twofactor
+
+    identity_check = (identity_check or "").strip()
+    reason = (reason or "").strip()
+    if len(identity_check) < 15:
+        _invalid(
+            "identity_check",
+            "Say how you checked who this is (in person, a call to a known number, a document).",
+        )
+    if len(reason) < 10:
+        _invalid("reason", "Say why the reset is needed.")
+    if not can(actor, "users", "MANAGE_USERS"):
+        _forbid("You do not have permission to ask for this.", "permission_denied")
+    if _holds(actor, ED):
+        _forbid("The Executive Director cannot ask for a reset.", "ed_not_allowed")
+    if user.pk == actor.pk:
+        _forbid("You cannot ask for your own reset. Ask another administrator.", "self_reset")
+    if not user.is_active:
+        _invalid("user", "This person's account is not active.")
+    if not twofactor.is_enabled(user):
+        _invalid(
+            "user", "This person has not set up two-factor sign-in, so there is nothing to reset."
+        )
+    if not twofactor.is_required(user):
+        _invalid(
+            "user",
+            "Two-factor is not required of this person, so it can be reset directly "
+            "from their page.",
+        )
+    if ApprovalRequest.objects.filter(
+        request_type=TWO_FACTOR_RESET,
+        status__in=OPEN_STATUSES,
+        payload__user_id=str(user.pk),
+    ).exists():
+        _invalid("user", "There is already an open reset request for this person.")
+    target_is_ed = _holds(user, ED)
+    request = ApprovalRequest(
+        request_type=TWO_FACTOR_RESET,
+        title=f"Reset two-factor sign-in for {user.full_name}",
+        description=reason,
+        requester=actor,
+        department_id=user.department_id,
+        payload={
+            "user_id": str(user.pk),
+            "user_name": user.full_name,
+            "identity_check": identity_check,
+            "target_is_ed": target_is_ed,
         },
     )
     request.save()

@@ -147,7 +147,7 @@ def test_sign_out_ends_the_session_everywhere(new_client, signed_in):
 
     response = post(client, "/api/v1/auth/logout/")
 
-    assert response.status_code == 204
+    assert response.status_code == 200
     assert client.get("/api/v1/auth/me/").status_code == 401
     assert not Session.objects.filter(session_key=key).exists()
     ended = UserSession.objects.get()
@@ -390,4 +390,4 @@ def test_account_endpoints_work_while_password_change_is_pending(new_client, mak
     assert sign_in(client, "alice").json()["user"]["must_change_password"] is True
     assert client.get("/api/v1/auth/me/").status_code == 200
     assert client.get("/api/v1/auth/sessions/").status_code == 200
-    assert post(client, "/api/v1/auth/logout/").status_code == 204
+    assert post(client, "/api/v1/auth/logout/").status_code == 200

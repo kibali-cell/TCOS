@@ -37,14 +37,28 @@ def active_policy():
 
 
 def risk_for(amount_tzs: int | None, kind: str = "", policy=None) -> str:
-    """LOW, MEDIUM or HIGH. A request with no amount and no special kind is LOW."""
+    """LOW, MEDIUM or HIGH.
+
+    Until the owner has supplied the real thresholds and a Board Member or the Executive
+    Director has ratified them (D-020, D-066), the provisional tiers are not trusted: **any
+    request with an amount is HIGH** (Slice 11, D-H4). A request with no amount and no special
+    kind is LOW.
+    """
     policy = policy or active_policy()
     if kind and policy and kind in policy.always_high:
         return "HIGH"
-    if amount_tzs is None or policy is None:
-        return "HIGH" if policy is None and amount_tzs else "LOW"
+    if amount_tzs is None:
+        return "LOW"
+    if policy is None or not policy.is_ratified:
+        return "HIGH"
     if amount_tzs <= policy.low_max:
         return "LOW"
     if amount_tzs <= policy.medium_max:
         return "MEDIUM"
     return "HIGH"
+
+
+def thresholds_verified(policy=None) -> bool:
+    """False while the tiers are only provisional: the screens say so."""
+    policy = policy or active_policy()
+    return bool(policy and policy.is_ratified)

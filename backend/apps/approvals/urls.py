@@ -14,6 +14,12 @@ urlpatterns = [
     path("summary/", views.SummaryView.as_view(), name="approval-summary"),
     path("notifications/", views.NotificationListView.as_view(), name="approval-notifications"),
     path("role-grants/", views.RoleGrantRequestView.as_view(), name="approval-role-grants"),
+    path(
+        "two-factor-resets/", views.TwoFactorResetRequestView.as_view(), name="approval-2fa-reset"
+    ),
+    path(
+        "board-representative/", views.BoardRepresentativeView.as_view(), name="approval-board-rep"
+    ),
     path("tzs-limits/", views.TzsLimitsView.as_view(), name="approval-tzs"),
     path("tzs-limits/propose/", views.TzsProposeView.as_view(), name="approval-tzs-propose"),
 ]

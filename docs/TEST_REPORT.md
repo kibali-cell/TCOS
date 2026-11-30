@@ -474,3 +474,93 @@ A real server ran as `tcos_app` against a fresh database. Checked over HTTP: res
 | The screens against the real server in a browser | Browser tests use mocked API responses |
 | Real devices | Not available |
 
+## Slice 8: Device registry, enrolment and revocation
+
+**Environment:** throwaway local PostgreSQL 16, Chrome via Playwright.
+
+| Check | Command | Result |
+|---|---|---|
+| Lint and format | `ruff check`, `ruff format --check`, `oxlint`, `tsc -b` | Passed |
+| Backend tests | `pytest` | 731 passed (42 new in `test_devices.py`; existing tests updated, see below) |
+| Frontend unit tests | `npx vitest run` | 132 passed (5 new) |
+| Browser tests | `npx playwright test` | 72 passed (6 new: devices page and key non-extractability at 360, 768, 1280 px) |
+| Production build | `npm run build` | Succeeds |
+| Pending migrations | `makemigrations --check --dry-run` | None |
+| Migrate from empty, reverse `accounts 0003` and `devices zero`, re-apply | `manage.py migrate ...` | Passed |
+| Real Chrome signature accepted by the server's verifier | scripted | Accepted; tampered message refused; private key not exportable |
+| Live check as restricted role `tcos_app`, real HTTP server, scratch database | scripted, 11 checks | 11 of 11 passed; audit chain intact (11 events) |
+
+### What the tests cover
+
+Registration: only Administrator registers; the Executive Director can view and revoke but not register or reactivate; anonymous refused. Enrolment code: shown once, only its SHA-256 stored, single use, expiry, wrong and expired codes give the same answer, a new code retires the old, signature by another key refused, another user cannot enrol an assigned device, invalid public key refused, failures audited. Proof: check-in renews the lease; a different key, a reused challenge, an expired challenge and an unknown device are all refused and audited; challenges are throttled. Sessions: an unregistered browser is never offline-enabled; linking a session enables it; logout keeps or clears local data as told; another user cannot link to someone's device. Revocation: ends sessions immediately and every endpoint then answers 401; needs a reason; audited with sessions ended; wipe delivered and acknowledged; lease never renewed after revocation; revoked cannot be reactivated. Suspension and reactivation: own device only; identity note required; only Administrator; never one's own device. Lease: expiry marks the device expired and orders a wipe; extension bounded to 1 to 30 days. Account events: deactivating a user revokes their devices; ending all sessions ends device sessions. Held changes: from a revoked device they are stored, not applied, and resending is harmless; an active device cannot use that route; proof, size and format are checked; the reviewer must be independent of the user, registrant and revoker; decisions need a reason, are audited and cannot be repeated; accepting does not apply anything. Frontend: register shows the code once; revoke needs a reason; reactivate hidden without permission and server refusals shown; held changes can be discarded with a reason. Browser: the devices table fits at 360, 768 and 1280 px.
+
+### Problems found during the slice
+
+- Suspending or revoking the device you are using ended your own session mid-request and Django raised `SessionInterrupted`. The views now clear the cookie cleanly.
+- The devices table overflowed sideways at 360 px. It now uses the same stacked layout as the other tables.
+- Adding the `devices` and `sync_review` modules changed the reviewed permission matrix, so the matrix, count (136) and two safety tests were updated on purpose: Administrator may write to three system modules, and device and held-change decisions are exempt from the "approve only when assigned" rule (D-091). They stay unratified.
+- The old logout test expected 204; logout now returns 200 with the clear-data instruction (D-092).
+- The older sign-in browser test used a loose text match that the new "Register this device" text also matched; it now matches exactly. It was flaky for that reason until fixed.
+- Web Crypto does not exist on plain HTTP outside `localhost` (D-094).
+
+### Not run, and why
+
+| Not run | Why |
+|---|---|
+| A real phone, an iPhone, Windows or Mac install | No devices; the iPhone tester is not yet named (D-088) |
+| Enrolment through the real screens against a real server | Screens are tested against a mocked API; the server flow was exercised over HTTP with a Python key |
+| Docker stack | No Docker daemon available |
+
+## Governance changes (D-095 to D-099)
+
+| Check | Result |
+|---|---|
+| Backend: `pytest` (full suite, includes 62 new governance tests) | 791 passed |
+| `ruff check`, `ruff format --check` | clean |
+| `makemigrations --check` | no changes |
+| Migrations: accounts 0005 and core 0004 reversed to 0004/0003 and re-applied | OK |
+| Frontend: Vitest | 137 passed |
+| `tsc --noEmit`, `oxlint`, Prettier | clean |
+| Production build (`vite build`) | succeeds |
+| Playwright (360, 768, 1280 px), all specs including new governance spec | all passed (existing 72 and 6 new); API mocked as in earlier slices |
+| Permission-boundary and 2FA-reset-approval regression | covered in `tests/test_governance.py` (ED cannot approve own reset; Board representative approves the ED's; subject excluded from approving; non-assignees get 404) |
+| **Not tested** | real authenticator app; live server as `tcos_app`; Docker; a real browser against the real backend for the new screens |
+
+## Slice 9: Synchronisation server
+
+| Check | Result |
+|---|---|
+| Backend `pytest` (full suite, 55 new sync tests in `test_sync.py`, `test_sync_registry.py`, `test_sync_concurrency.py`) | 846 passed |
+| `ruff check`, `ruff format` | clean |
+| `makemigrations --check` | no changes |
+| Migration sync 0001-0002 reversed to zero and re-applied | OK |
+| Covered | replay of a push; resend after a lost response; duplicate create with the same id; stale version conflict, merge and overlap, each resolution path, resolve twice, resolve someone else's; permission lost before sync; permission reduction purge; system requests never synced; protocol mismatch; blocked and expired-lease quarantine; decisions refused as online-only; audit without values; change log append-only; rate and size limits; 50 parallel devices with a concurrent puller; 5 parallel identical pushes |
+| **Not tested** | a real device or browser; network loss on real hardware; the database role `tcos_app` against the new tables (ran as the test owner); Docker |
+
+
+## Slice 10: Offline client
+
+| Check | Result |
+|---|---|
+| `prettier --check`, `tsc --noEmit`, `oxlint` | clean |
+| Vitest (whole frontend) | 153 passed in 17 files; 25 of them are new offline tests (`offline.test.ts`, `sync.test.ts`) |
+| Vitest covers | encryption round trip, wrong password, record moved to another slot, tampering; lock/unlock; wrong-password delays and wipe after 10; offline period expiry erase; password change keeps data; key mismatch replaces data; reads refused while locked; **no sentinel text in any IndexedDB store, localStorage or sessionStorage**; request create/edit/submit queuing and coalescing; refusal to edit submitted or other people's requests; sync: offline sends nothing, reconnect sends once, lost response resends the same mutation ids, refused change kept as an issue and not resent, unsent local edit not overwritten by server copy, revoked device wipes and tells the server, 401 and 426 handling, nothing happens while locked |
+| Playwright offline suite (`playwright.offline.config.ts`, production build, 360 px and 1280 px, 10 tests) | 10 passed |
+| Playwright covers | the acceptance case (register device, sign in, go offline, fill a request, status shows "Offline · Pending changes (2)", reload offline, unlock with password, request still there, reconnect, it is sent once and shows as synced, history shows it); sentinel scan of localStorage, sessionStorage, cookies, Cache API and every IndexedDB store; lost response gives no duplicate; inactivity lock then wrong and right password; revoked device erases local data; service worker cache holds no `/api/` response; no sideways scroll with the longest status label at 360 px |
+| Existing Playwright suite (360/768/1280) | 78 passed (API mocked as in earlier slices) |
+| Found by these tests and fixed | the status pill pushed the user name off the top bar at 360 px and caused sideways scroll; a full page reload while offline correctly lands on the lock screen (tests navigate inside the app) |
+| Backend | unchanged in this slice; not re-run for this slice |
+| **Not tested** | a real iPhone or Android browser; Safari storage eviction; real network loss; the real Django server from the browser (the fake server only models the API shapes); two devices conflicting in a browser; storage-full in a browser; two tabs racing for the sync lock; upgrade of an older local database; Docker |
+
+## Slice 11: Offline approval and financial controls
+
+| Check | Result |
+|---|---|
+| Backend `pytest` (full suite, from the migrations, including 29 new tests in `test_slice11.py`) | 874 passed |
+| `ruff check`, `ruff format --check`, `makemigrations --check` | clean / clean / no changes |
+| Migration `devices.0002` (applied_at on held changes) reversed to 0001 and re-applied | OK |
+| Frontend: `tsc`, `oxlint`, Vitest | clean; 154 passed (1 new: held-change inspection and refusal) |
+| Playwright existing (360/768/1280) and offline suites | 78 passed; 10 passed |
+| Proved by the new backend tests | 12 forged forms of a decision in a push each answered REQUIRES_ONLINE with nothing stored; a device cannot send an approver, number, risk level or status; an offline-created request reaches APPROVED only through two real online approvals by the server-chosen approvers; the requester (even holding an approver role) cannot review, approve or reject it; a hierarchy change while a submit is queued changes the approver and the old approver cannot decide; approvers are notified and history/audit say "via offline sync"; any amount is HIGH while limits are unratified, and the tiers apply once ratified; a HIGH decision is refused with no recent re-authentication, accepted after `/auth/reauth/`, refused again after the window, configurable, and one person's confirmation does not help another; failed and successful re-authentication audited; pending-only test model is created pending, cannot be made final from a device by any of 7 field forms, is editable only while pending, can be approved only by someone else, and the database refuses a final record with no approver or self-approved; held changes: accept in order applies through the push rules, out of order / inactive user / held decision stay held with a plain reason, empty reason refused, device owner cannot review, discard audited, repeat decision refused |
+| Existing tests changed | tests that exercise workflow now run with the TZS tiers treated as ratified in memory (`conftest.py`), because the provisional-limits rule is now tested on its own; two Slice 8 tests about accepting held changes were rewritten for D-110; the Slice 9 forged-push test now expects REQUIRES_ONLINE |
+| **Not tested** | the authenticator-code path of high-risk re-authentication end to end; a browser against the real server for any of this; real devices; Docker; the Slice 12 blockers |

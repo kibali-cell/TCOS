@@ -68,6 +68,7 @@ test('sign in, see the account page and devices, then sign out', async ({ page }
   await page.route('**/api/v1/health/', (route) =>
     route.fulfill(json({ status: 'ok', database: 'ok' })),
   )
+  await page.route('**/api/v1/devices/mine/', (route) => route.fulfill(json({ results: [] })))
   await page.route('**/api/v1/auth/sessions/', (route) =>
     route.fulfill(
       json({
@@ -101,7 +102,7 @@ test('sign in, see the account page and devices, then sign out', async ({ page }
 
   await page.getByRole('link', { name: 'Alice Mwangi' }).click()
   await expect(page.getByRole('heading', { name: 'My account' })).toBeVisible()
-  await expect(page.getByText('This device')).toBeVisible()
+  await expect(page.getByText('This device', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Sign out all other devices' })).toBeVisible()
   await noSideways(page)
 
