@@ -31,7 +31,7 @@ from rest_framework.exceptions import ValidationError as ApiValidationError
 from apps.audit import events as audit_events
 from apps.audit.service import record as audit
 
-from . import scanning
+from . import filecrypt, scanning
 from .models import Document
 
 CONTENT_TYPES = {
@@ -251,7 +251,8 @@ def upload(user, parent_type: str, parent_id, uploaded_file, classification: str
                 "scan_unavailable",
                 "Files cannot be accepted right now because virus scanning is not available.",
             )
-        os.replace(temp, final)
+        filecrypt.encrypt_file(temp, final, key)  # only the sealed copy is kept
+        _remove(temp)
     except OverflowError:
         _remove(temp)
         _refuse(user, parent_type, parent_id, name, "size", "The file is too large.")
@@ -269,6 +270,7 @@ def upload(user, parent_type: str, parent_id, uploaded_file, classification: str
                 size_bytes=size,
                 sha256=digest.hexdigest(),
                 storage_key=key,
+                encrypted=True,
                 classification=classification,
                 scan_status=scan if scan in ("CLEAN", "NOT_SCANNED") else "NOT_SCANNED",
                 uploaded_by=user,
@@ -292,6 +294,13 @@ def upload(user, parent_type: str, parent_id, uploaded_file, classification: str
         _remove(final)
         raise
     return document
+
+
+def _open(document: Document, path: Path):
+    """The file's content: decrypted on the way out if it is stored sealed."""
+    if document.encrypted:
+        return filecrypt.open_decrypted(path, document.storage_key)
+    return open(path, "rb")  # noqa: SIM115 - a legacy plain file, caller closes
 
 
 def _remove(path: Path) -> None:
@@ -326,11 +335,13 @@ def get_for_download(user, document_id) -> tuple[Document, io.BufferedReader]:
     path = _path_for(document.storage_key)
     try:
         digest = hashlib.sha256()
-        with open(path, "rb") as handle:
+        with _open(document, path) as handle:
             while chunk := handle.read(CHUNK):
                 digest.update(chunk)
-    except OSError as exc:
+    except FileNotFoundError as exc:
         raise NotFound() from exc
+    except (filecrypt.FileDamaged, OSError):
+        digest = hashlib.sha256(b"damaged")  # fails the comparison below, and is audited
     if digest.hexdigest() != document.sha256:
         audit(
             audit_events.DOCUMENT_DOWNLOADED,
@@ -352,7 +363,7 @@ def get_for_download(user, document_id) -> tuple[Document, io.BufferedReader]:
             "classification": document.classification,
         },
     )
-    return document, open(path, "rb")  # noqa: SIM115 - closed by the response
+    return document, _open(document, path)  # closed by the response
 
 
 @transaction.atomic

@@ -23,6 +23,16 @@ if len(TCOS_ENCRYPTION_KEY) < 43:  # noqa: F405
         "two-factor secrets; see docs/ADMIN_SETUP.md."
     )
 
+# Uploaded files are refused unless a virus scanner says they are clean (Slice 12, D-086).
+# Production therefore needs a running ClamAV daemon. Setting TCOS_REQUIRE_VIRUS_SCAN=false is a
+# conscious, recorded decision by the owner and not a default.
+TCOS_REQUIRE_VIRUS_SCAN = env.bool("TCOS_REQUIRE_VIRUS_SCAN", default=True)
+if TCOS_REQUIRE_VIRUS_SCAN and not TCOS_CLAMAV_HOST:  # noqa: F405
+    raise ImproperlyConfigured(
+        "TCOS_CLAMAV_HOST must point to a ClamAV daemon (see docs/ADMIN_SETUP.md), or the owner "
+        "must decide to run without scanning by setting TCOS_REQUIRE_VIRUS_SCAN=false."
+    )
+
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=[])
 if not ALLOWED_HOSTS:
     raise ImproperlyConfigured("DJANGO_ALLOWED_HOSTS must list the public host name(s).")

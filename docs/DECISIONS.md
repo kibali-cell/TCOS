@@ -497,3 +497,23 @@ Any push that carries an approver, a decision, a status other than SUBMITTED, a 
 ### D-110 Slice 11: accepting a held change applies it, or it stays held (replaces the limit in D-104)
 
 An independent reviewer's "Accept" now applies the change **through exactly the same checks as a push**, as the device's own user: that person's permissions now, the record's version, the policy for the record type, decisions refused, approvers chosen by the server. If any check fails (the person is inactive, the record moved on, it is a decision, the earlier change it depends on has not been accepted), nothing is applied, the change stays held, the reviewer is told why in plain words and the attempt is audited (`QUARANTINE_APPLY_REFUSED`). A successful accept is audited (`QUARANTINE_APPLIED`) and its sync history row is updated. Held changes are reviewed in order (a create before the submit that depends on it). The reviewer must still not be the device's user nor the person who registered, suspended or revoked it. **Owner question:** is it acceptable that accepting a held change applies it as the original person, with the reviewer recorded as the one who allowed it? The alternative is to require the person to re-enter it online.
+
+### D-111 Slice 12: uploaded files are encrypted by the application, at rest
+
+Each stored file is sealed with AES-256-GCM in 64 KiB chunks. The key is derived (HKDF) from `TCOS_ENCRYPTION_KEY`; each chunk is bound to the file's storage key, its position and a "final" marker, so a chunk cannot be moved, reordered or cut off without detection. The checksum on the document record is of the plain content, so download still proves integrity; a damaged file is reported and audited, never served. Older plain files are converted by `encrypt_stored_files`. **Not covered:** the database itself and the running server's memory; that needs disk encryption (ADMIN_SETUP section 19).
+
+### D-112 Slice 12: production requires a virus scanner
+
+In production the server refuses to start without `TCOS_CLAMAV_HOST`, and uploads are refused when the scanner cannot be reached. Running unscanned needs the explicit setting `TCOS_REQUIRE_VIRUS_SCAN=false`, which is recorded as an owner-accepted risk. The scanner client was tested against a real clamd, with locally defined test signatures (not the full public signature set).
+
+### D-113 Slice 12: backups are encrypted to a public key the server cannot reverse
+
+`scripts/backup.sh` encrypts with `age` to a public recipient; the private key is held by the institution. A stolen server therefore cannot read old backups. Restores go only into an empty database, and afterwards every device is forced to take a fresh full copy (`sync_after_restore`), so data lost since the last backup cannot linger on devices as if current. Data accepted after the last backup is lost; that is a stated limit.
+
+### D-114 Slice 12: a failed local save never leaves a queued change behind
+
+Found by the storage-full test: the offline client queued a change first and saved the local copy second, so a full device could keep a queued change with no local record. Creation now removes the queued change if the local save fails, and browser storage errors (quota) are reported as "not enough space on this device".
+
+### D-115 Slice 12: `cryptography` upgraded to 50.0.2
+
+`pip-audit` reported known vulnerabilities in 46.0.3 (the library that encrypts files and two-factor secrets). Pinned to 50.0.2; `pip-audit` and `npm audit` are clean at the time of writing and must be re-run before go-live.

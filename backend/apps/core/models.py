@@ -126,6 +126,9 @@ class Document(models.Model):
     size_bytes = models.PositiveBigIntegerField()
     sha256 = models.CharField(max_length=64)
     storage_key = models.CharField(max_length=80, unique=True)
+    # True when the stored file is sealed (AES-256-GCM, core/filecrypt.py). False only for files
+    # stored before Slice 12; `encrypt_stored_files` converts those.
+    encrypted = models.BooleanField(default=False)
     classification = models.CharField(
         max_length=16, choices=Classification.choices, default=Classification.CONFIDENTIAL
     )

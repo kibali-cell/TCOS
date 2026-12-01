@@ -90,7 +90,7 @@ def test_requester_attaches_a_file_and_it_is_stored_privately(world, settings):
     assert row.sha256 == hashlib.sha256(PDF).hexdigest()
     assert row.size_bytes == len(PDF)
     on_disk = Path(documents._path_for(row.storage_key))
-    assert on_disk.read_bytes() == PDF
+    assert on_disk.read_bytes() != PDF and PDF not in on_disk.read_bytes()  # sealed at rest
     assert on_disk.name == row.storage_key and "invoice" not in str(on_disk)
     # Outside anything the web server serves.
     root = Path(settings.TCOS_PRIVATE_STORAGE_ROOT).resolve()

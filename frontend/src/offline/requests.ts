@@ -13,6 +13,7 @@ import {
   listOutbox,
   listRecords,
   putRecord,
+  removeMutation,
   updateMutation,
   type LocalRecord,
   type QueuedMutation,
@@ -72,14 +73,20 @@ const content = (input: DraftInput) => ({
 
 export async function createDraft(input: DraftInput, submit: boolean): Promise<string> {
   const id = newId()
-  await addMutation({
+  const created = await addMutation({
     entityType: REQUEST_TYPE,
     entityId: id,
     operation: 'CREATE',
     baseVersion: null,
     changedFields: { ...content(input), local_reference: `L-${id.slice(0, 8)}` },
   })
-  await putRecord(REQUEST_TYPE, id, 1, toData(id, input, { submit_queued: submit }), true)
+  try {
+    await putRecord(REQUEST_TYPE, id, 1, toData(id, input, { submit_queued: submit }), true)
+  } catch (error) {
+    // Never leave a queued change with no local copy (e.g. storage full).
+    await removeMutation(created.seq).catch(() => undefined)
+    throw error
+  }
   if (submit) {
     await addMutation({
       entityType: REQUEST_TYPE,

@@ -14,7 +14,6 @@
 import type { Sealed, WrappedKey } from './crypto'
 
 const NAME = 'tcos-offline'
-const VERSION = 1
 
 export interface VaultRow {
   userId: string
@@ -56,7 +55,8 @@ export class StorageFullError extends Error {
 }
 
 /** Migrations run in order from the stored version, never dropping rows (rule 4). */
-const MIGRATIONS: Array<(db: IDBDatabase, tx: IDBTransaction) => void> = [
+type Migration = (db: IDBDatabase, tx: IDBTransaction) => void
+const MIGRATIONS: Migration[] = [
   (db) => {
     db.createObjectStore('vault', { keyPath: 'userId' })
     const records = db.createObjectStore('records', { keyPath: 'key' })
@@ -68,16 +68,24 @@ const MIGRATIONS: Array<(db: IDBDatabase, tx: IDBTransaction) => void> = [
   },
 ]
 
+/** For tests of the upgrade path only: add a later migration, as a future release would. */
+export function addMigrationForTest(migration: Migration): () => void {
+  MIGRATIONS.push(migration)
+  return () => {
+    MIGRATIONS.pop()
+  }
+}
+
 let opening: Promise<IDBDatabase> | null = null
 
 function openDb(): Promise<IDBDatabase> {
   if (opening) return opening
   opening = new Promise((resolve, reject) => {
-    const request = indexedDB.open(NAME, VERSION)
+    const request = indexedDB.open(NAME, MIGRATIONS.length)
     request.onupgradeneeded = (event) => {
       const db = request.result
       const tx = request.transaction as IDBTransaction
-      for (let v = event.oldVersion; v < VERSION; v++) MIGRATIONS[v](db, tx)
+      for (let v = event.oldVersion; v < MIGRATIONS.length; v++) MIGRATIONS[v](db, tx)
     }
     request.onsuccess = () => {
       const db = request.result
@@ -123,19 +131,24 @@ export async function tx<T>(
     transaction.oncomplete = () => resolve(result)
     transaction.onerror = () => reject(asError(transaction.error))
     transaction.onabort = () => reject(asError(transaction.error))
-    Promise.resolve(work(objects)).then(
-      (value) => {
-        result = value
-      },
-      (error) => {
-        try {
-          transaction.abort()
-        } catch {
-          // already finished
-        }
-        reject(error)
-      },
-    )
+    const fail = (error: unknown) => {
+      try {
+        transaction.abort()
+      } catch {
+        // already finished
+      }
+      reject(error instanceof DOMException ? asError(error) : error)
+    }
+    let outcome: Promise<T>
+    try {
+      outcome = Promise.resolve(work(objects))
+    } catch (error) {
+      fail(error)
+      return
+    }
+    outcome.then((value) => {
+      result = value
+    }, fail)
   })
 }
 

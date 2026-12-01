@@ -146,6 +146,82 @@ Run `python manage.py setup_database_roles` again after upgrading so the new his
 4. **High-risk decisions** ask the approver to confirm it is them: their password or a current authenticator code, with the decision. They may confirm once and decide within 5 minutes (`TCOS_REAUTH_MINUTES`).
 5. **Held changes** (Administration, Held changes). A reviewer who is not the device's user and did not register, suspend or revoke it can inspect what the change would do. **Accept and apply** runs it through the normal checks; if it cannot be applied it stays held with the reason, and can be discarded with a reason. Review a create before the changes that depend on it. A held approval or rejection can never be applied; discard it.
 
-## 14. Not covered yet
+## 14. Installing TCOS from nothing (server, settings, first administrator)
 
-Backup and restore procedures, file encryption at rest and malware scanning arrive in Slice 12 and are **required before real sensitive data is stored** (D-088).
+**Server.** One Linux server (a virtual server is fine) with Docker and Docker Compose, a fixed address, and a domain name **registered to Tuleeni Orphans Home** (not to a person). Minimum to start: 2 CPU cores, 4 GB memory, 40 GB disk plus room for backups. Disk encryption (for example LUKS, or the provider's encrypted volumes) must be switched on: the application encrypts uploaded files and two-factor secrets itself, but the database files are protected only by the disk (see section 19). Put TLS (Caddy or nginx) in front; the site must be HTTPS only.
+
+**Settings.** Copy `.env.example` to `.env` and fill it in. Never commit `.env`.
+
+| Setting | Meaning |
+|---|---|
+| `DJANGO_SECRET_KEY` | At least 50 random characters. The server refuses to start without it. |
+| `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS` | The institution's domain. The server refuses to start with an empty host list. |
+| `TCOS_ENCRYPTION_KEY` | 32 random bytes, URL-safe base64 (`python -c "import os,base64;print(base64.urlsafe_b64encode(os.urandom(32)).decode())"`). Encrypts two-factor secrets **and every uploaded file**. **If it is lost, the uploaded files and two-factor secrets cannot be recovered. Keep a sealed copy with the institution (section 20).** Do not change it once files exist. |
+| `TCOS_CLAMAV_HOST`, `TCOS_CLAMAV_PORT` | The virus scanner. In production the server refuses to start without it. Docker: `docker compose --profile scan up -d`, then `TCOS_CLAMAV_HOST=clamav`. |
+| `POSTGRES_PASSWORD`, `TCOS_APP_DB_PASSWORD` | Section 1. |
+| `EMAIL_*`, `DEFAULT_FROM_EMAIL` | Outgoing mail (below). |
+| `TCOS_PUBLIC_URL` | The public web address, used in e-mail links. |
+| `TCOS_HOSTING_REGION` | Where the data is hosted (shown for the data-sovereignty record). |
+| `DJANGO_HSTS_*` | HSTS defaults to one year. `check --deploy` still warns about "include subdomains" and "preload"; both are left off on purpose, because turning them on affects every subdomain of the domain and cannot be undone quickly. Turn them on only once the owner is sure. |
+
+**Mail (SMTP).** Set `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`. Use a mailbox owned by the institution (for example `no-reply@` on the institution's domain). Without SMTP, password-reset e-mails are only printed to the server log, so nobody can reset a password by e-mail. **Sending mail through a real server has not been tested in this build.**
+
+**First administrator.** Run, once: `python manage.py migrate`, `python manage.py setup_database_roles` (section 2), `python manage.py seed_rbac`, `python manage.py seed_organisation`, then `python manage.py create_initial_admin`. There are no default accounts or passwords. Make the first account an institutional one, then create the second administrator (section 20) straight away.
+
+**Departments, roles and users.** Sign in, then follow sections 5 to 7: departments and posts, who reports to whom, role permissions, users, and the roles each user holds. Check the "Who can see what" screen before adding real people.
+
+**Updating.** Take a backup first (section 15). Pull the new version, `docker compose build`, `docker compose up -d`, then `python manage.py migrate` and `python manage.py setup_database_roles` (it is safe to repeat). Run `python manage.py verify_audit_chain`. Staff devices upgrade their local store by themselves on next opening; pending changes are kept.
+
+## 15. Backups and restoring
+
+**What is backed up.** `scripts/backup.sh` writes one folder per backup holding the whole database (including the audit log, the change log and the synchronisation history) and the private file store. Each file is encrypted with `age` to a **public** key. The server holds only the public key; the matching **private key is held by the institution** (section 20), away from the server, so a stolen server or stolen backup cannot read the other. A checksum list is written with each backup. Old backups are deleted after `BACKUP_KEEP_DAYS` (default 35).
+
+1. On a trusted computer: `age-keygen -o tcos-backup.key`. Print the **public** key line (starts `age1`). Store `tcos-backup.key` as in section 20. Put the public key in `TCOS_BACKUP_AGE_RECIPIENT`.
+2. Run daily from the server's scheduler (cron): `scripts/backup.sh` with `DATABASE_URL`, `BACKUP_DIR`, `TCOS_BACKUP_AGE_RECIPIENT` and `TCOS_PRIVATE_STORAGE_ROOT` set.
+3. **Off-site copy (required).** A backup on the same server is not a backup. Copy `BACKUP_DIR` every day to storage the institution controls in another place (for example an encrypted external disk kept by a different person, or a bucket in another provider or region held in the institution's account). Because the files are already encrypted, the storage need not be trusted. Choosing and paying for it is an **institutional decision that is still open**.
+4. **Test a restore every quarter, and after every upgrade.** An untested backup is not a backup.
+
+**Restoring** (a new server, or after a failure): create an **empty** database and an empty file folder, then
+`TARGET_DATABASE_URL=... AGE_IDENTITY_FILE=tcos-backup.key TARGET_STORAGE_ROOT=... TCOS_APP_DB_PASSWORD=... scripts/restore.sh <backup-folder>`.
+The script refuses a database that already has tables, checks the checksums, restores, re-creates the restricted database account, then runs `sync_after_restore` and `verify_restore` (migrations, audit protection, change counter, files present).
+
+**Devices after a restore.** Everything accepted after the last backup is **gone from the server**, and devices may be ahead of it. `sync_after_restore` makes every device pull a complete fresh copy on its next sync, so no device keeps data the server no longer has as if it were current. Changes still waiting in a device's queue are sent again normally. People who entered data after the last backup should be asked to check it. **Restore tested in this build:** a real backup was restored into a fresh database, and a device then resynchronised correctly (automated test `test_backup_restore.py`). Not tested: restore on the real server, or with the Docker images.
+
+**Plain files from before Slice 12.** Run `python manage.py encrypt_stored_files` once; it converts older, unencrypted uploads and can be repeated safely.
+
+## 16. Device registration, revocation, lost or stolen devices
+
+Registering (section 9): an Administrator creates the device for a named person; the person enters the one-time code on that device. **Lost or stolen device, in this order:**
+1. **Revoke it at once** (Administration, Devices, Revoke). Its sessions end, the server refuses it, and it erases its local data the moment it reaches the server.
+2. **Reset the owner's password** and end their other sessions: a device that never reaches the server keeps its encrypted data until its lease runs out (default 7 days), and a strong password is what protects it until then.
+3. Review **Held changes** (section 13): anything the device sent after it was lost is held, never applied.
+4. Record the event in the audit log notes and tell the Executive Director. Register a replacement device when needed; a revoked device can never be reactivated.
+
+## 17. Reviewing held changes and conflicts
+
+* **Held changes** (Administration, Held changes): changes from a device that had been revoked, suspended or past its lease, or that failed the safety rules. The reviewer must not be the device's user or the person who registered, suspended or revoked it. Accept runs the normal checks; discard needs a reason. Held approvals and rejections can only be discarded.
+* **Conflicts** (Sync history, Conflicts): two people changed the same record. Nothing is overwritten. The person chooses to keep the server's version or apply their own; financial and approval records are never settled automatically.
+
+## 18. What staff must be told
+
+Print and explain section 12 points 3 to 8. In short: work offline only on a registered, locked-screen device; connect as soon as you can; unsynchronised work exists only on that device; never share the password; report a lost device immediately; decisions (approve, reject, review) always need a connection.
+
+## 19. Production conditions that are NOT met by the software alone
+
+These must be arranged by the institution before real sensitive data is stored (D-088). Slice 12 built the software side; the rest is infrastructure and people.
+
+| Condition | State |
+|---|---|
+| Disk or volume encryption of the server (database files) | **Open.** Not provided by the application; the institution's hosting must provide it. |
+| Off-site encrypted backups (section 15) | Scripts built and restore tested; **the off-site storage and the daily job are not set up.** |
+| Virus-scanner signature updates | The ClamAV container updates itself when it has internet access; check weekly that it is running. Tested against a real scanner with test signatures only, not a full signature set. |
+| Real TZS approval limits (section 6) | **Open**: until ratified, every amount is high risk. |
+| An iPhone/iPad tester named by the Executive Director | **Open.** Offline behaviour on Safari is untested. |
+| Penetration test by a third party | **Not done.** The security review in `docs/TEST_REPORT.md` is the developer's own. |
+
+## 20. Continuity: nobody should be indispensable
+
+* At least **two Administrators** hold accounts at all times, and the Executive Director knows who they are. Never share one account.
+* The institution (not a person) holds a **sealed envelope or safe record** with: the domain registrar and hosting account details, `.env` (all secrets), `TCOS_ENCRYPTION_KEY`, and the backup **private key** (`tcos-backup.key`). Keep two copies in two places, and name two custodians in the Board minutes. If the encryption key or the backup private key is lost, the uploaded files or the backups are lost for good.
+* Hosting, domain and e-mail accounts are registered to the institution using an institutional mailbox, with at least two people able to recover them.
+* When an Administrator leaves: deactivate their user, change every shared secret they knew, and record it.

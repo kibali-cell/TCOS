@@ -26,6 +26,24 @@ services:
       timeout: 5s
       retries: 10
 
+  # Virus scanner for uploads (Slice 12). Not started by default in development because it
+  # downloads about 300 MB of signatures and needs about 2 GB of memory:
+  #   docker compose --profile scan up
+  # then set TCOS_CLAMAV_HOST=clamav in .env. Required in production. Untested here: no Docker
+  # in the build environment (the client was tested against a real clamd instead).
+  clamav:
+    image: clamav/clamav:1.4
+    profiles: ["scan"]
+    restart: unless-stopped
+    volumes:
+      - tcos_clamav:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 180s
+
   backend:
     build:
       context: ./backend
@@ -101,4 +119,5 @@ services:
 volumes:
   tcos_pgdata:
   tcos_private_files:
+  tcos_clamav:
   tcos_frontend_node_modules:

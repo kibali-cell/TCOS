@@ -34,6 +34,7 @@ def _prod_env():
         "DJANGO_ALLOWED_HOSTS": "tcos.example.org",
         "DATABASE_URL": "postgres://user:pass@localhost:5432/db",
         "TCOS_ENCRYPTION_KEY": secrets.token_urlsafe(32),
+        "TCOS_CLAMAV_HOST": "clamav",
     }
 
 
@@ -51,6 +52,22 @@ def test_prod_refuses_to_start_without_allowed_hosts():
     result = _run(["manage.py", "check"], env)
     assert result.returncode != 0
     assert "DJANGO_ALLOWED_HOSTS" in result.stderr
+
+
+def test_prod_refuses_to_start_without_a_virus_scanner():
+    env = _prod_env()
+    env["TCOS_CLAMAV_HOST"] = ""
+    result = _run(["manage.py", "check"], env)
+    assert result.returncode != 0
+    assert "TCOS_CLAMAV_HOST" in result.stderr
+
+
+def test_prod_may_run_without_scanner_only_when_explicitly_declared():
+    env = _prod_env()
+    env["TCOS_CLAMAV_HOST"] = ""
+    env["TCOS_REQUIRE_VIRUS_SCAN"] = "false"
+    result = _run(["manage.py", "check"], env)
+    assert result.returncode == 0, result.stderr
 
 
 def test_prod_has_debug_off_and_secure_cookies():

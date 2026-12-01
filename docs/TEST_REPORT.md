@@ -564,3 +564,82 @@ Registration: only Administrator registers; the Executive Director can view and 
 | Proved by the new backend tests | 12 forged forms of a decision in a push each answered REQUIRES_ONLINE with nothing stored; a device cannot send an approver, number, risk level or status; an offline-created request reaches APPROVED only through two real online approvals by the server-chosen approvers; the requester (even holding an approver role) cannot review, approve or reject it; a hierarchy change while a submit is queued changes the approver and the old approver cannot decide; approvers are notified and history/audit say "via offline sync"; any amount is HIGH while limits are unratified, and the tiers apply once ratified; a HIGH decision is refused with no recent re-authentication, accepted after `/auth/reauth/`, refused again after the window, configurable, and one person's confirmation does not help another; failed and successful re-authentication audited; pending-only test model is created pending, cannot be made final from a device by any of 7 field forms, is editable only while pending, can be approved only by someone else, and the database refuses a final record with no approver or self-approved; held changes: accept in order applies through the push rules, out of order / inactive user / held decision stay held with a plain reason, empty reason refused, device owner cannot review, discard audited, repeat decision refused |
 | Existing tests changed | tests that exercise workflow now run with the TZS tiers treated as ratified in memory (`conftest.py`), because the provisional-limits rule is now tested on its own; two Slice 8 tests about accepting held changes were rewritten for D-110; the Slice 9 forged-push test now expects REQUIRES_ONLINE |
 | **Not tested** | the authenticator-code path of high-risk re-authentication end to end; a browser against the real server for any of this; real devices; Docker; the Slice 12 blockers |
+
+## Slice 12: Full verification
+
+Environment: Linux container, PostgreSQL 16 (local cluster, not the Docker image), Python 3.13, Node, Chrome 1280/768/360 px through Playwright. Date of the runs: 2026-12-01. **No Docker daemon was available, so `docker compose` was never run in this environment.**
+
+### Commands and results
+
+| Command (from `backend/` unless stated) | Result |
+|---|---|
+| `pytest --create-db -q` (database created fresh from the migrations only) | **898 passed**, 0 failed, 111.9 s |
+| `ruff check .`, `ruff format --check .`, `python manage.py makemigrations --check --dry-run` | clean, clean, no changes |
+| `python manage.py migrate` on an empty database | applies every migration, including `core.0005` |
+| `pip-audit` | first run: vulnerable `cryptography` 46.0.3; **fixed by pinning 50.0.2**; second run: no known vulnerabilities |
+| `npm audit` (`frontend/`) | 0 vulnerabilities |
+| `npx prettier --check src`, `npx tsc --noEmit -p .`, `npx oxlint`, `npm run build` | clean; build succeeds |
+| `npx vitest run` | **160 passed** |
+| `npx playwright test` (360/768/1280, API mocked) | **78 passed** |
+| `npx playwright test -c playwright.offline.config.ts` (production build) | **10 passed** |
+| `scripts/persistence_check.sh "service postgresql restart"` | row created, database service restarted, row still present; migrations intact |
+| `DJANGO_SETTINGS_MODULE=config.settings.prod python manage.py check --deploy` (all required settings given) | only two warnings: HSTS include-subdomains and HSTS preload, left off on purpose (ADMIN_SETUP section 14) |
+
+**Failures during the work, all fixed:** `cryptography` vulnerabilities (upgraded); 3 settings tests failed after production began requiring the virus scanner (test environment lacked the new setting; fixed, and two tests added proving production refuses to start without it); the storage-full test exposed a real defect (a queued change left with no local copy; fixed, D-114). **Failures remaining: none in the runs above.** Note: the one test that talks to a real ClamAV daemon (`test_against_a_real_clamav_daemon`) is skipped when no daemon is listening on 127.0.0.1:3310. It was **skipped in the 898-test full run** and was run separately afterwards with a daemon loaded with test signatures: `pytest tests/test_file_encryption.py` gave 20 passed, 0 skipped.
+
+### CLAUDE.md section 8: where each item is tested
+
+| Item | Tested by |
+|---|---|
+| Account creation | `test_accounts_users.py`, `test_users_api.py`, `create_initial_admin` |
+| Login / logout, lockout, no account enumeration, rate limits | `test_accounts_auth.py`, `test_accounts_sessions.py` |
+| Password reset | `test_password_reset.py` |
+| Two-factor | `test_two_factor.py` |
+| Permissions for every role, negative cases, several roles | `test_rbac_engine.py`, `test_rbac_scopes_api.py`, `test_rbac_seed.py`, `test_rbac_management.py`, `test_rbac_view_coverage.py` (every view carries the permission class) |
+| Department restrictions | `test_rbac_scopes_api.py`, `test_org_*` |
+| Approval workflows, self-approval prevention, concurrency | `test_approvals_workflow.py`, `test_approvals_sensitive.py`, `test_approvals_concurrency.py`, `test_slice11.py` |
+| Audit logging and immutability | `test_audit_core.py`, `test_audit_events.py`, `test_audit_api.py` (database trigger refuses UPDATE/DELETE/TRUNCATE; restricted role) |
+| Mobile responsiveness | Playwright at 360/768/1280 (78 tests): no sideways scroll, menus, print layout |
+| Database persistence (restart) | `scripts/persistence_check.sh` (above), and the backup/restore test |
+| Uploads private, checked, encrypted, scanned | `test_documents.py`, `test_file_encryption.py` (real clamd) |
+
+### HYBRID_ARCHITECTURE.md section 13: where each item is tested
+
+| Required test | Result | Where |
+|---|---|---|
+| Disconnection during data entry | Tested | Playwright offline suite (fill form offline, reload, unlock, still there) |
+| Reconnection and sync, resume after interruption | Tested | offline Playwright; `sync.test.ts`; `test_sync.py` |
+| Duplicate prevention (replay, lost response, same client id) | Tested | `test_sync.py`, `test_sync_concurrency.py`, Playwright "lost response" |
+| Conflicting updates, merge of non-overlapping fields, resolution paths | Tested at the API; **not two devices in a browser** | `test_sync.py` |
+| Device loss and revocation (sessions end, refused, wipe, held, lease expiry) | Tested | `test_devices.py`, `test_sync.py`, Playwright "revoked device erases" |
+| Encryption at rest (no plaintext in localStorage, sessionStorage, cookies, Cache API, IndexedDB) | Tested in Chrome | offline Playwright; `offline.test.ts` |
+| Inactivity lock, wrong-password delay and wipe | Tested | `offline.test.ts`, Playwright |
+| Permission change while offline | Tested | `hybrid.test.ts`, `test_sync.py` |
+| Offline approvals blocked; never auto-approved | Tested | `test_slice11.py` (12 forged forms) |
+| Separation of duties for offline-created requests | Tested | `test_slice11.py` |
+| Concurrent load | Tested at 50 parallel devices against PostgreSQL, no loss or duplicates | `test_sync_concurrency.py` |
+| Ordering (no skipped change) | Tested | `test_sync_concurrency.py` (gapless order) |
+| Upgrade of an old local database keeps pending changes | **Tested in this slice** (jsdom/fake IndexedDB, with a test migration) | `hybrid.test.ts` |
+| Storage quota | **Tested in this slice** (simulated quota error; real full disks vary by browser) | `hybrid.test.ts` |
+| Backup then restore, then devices resync | **Tested in this slice** with the real scripts | `test_backup_restore.py` |
+
+### Security review (developer's own; no external tester)
+
+* **Permission class on every view:** checked by `test_rbac_view_coverage.py`; the only open endpoints are login, two-factor step, password forgot/reset, CSRF, health, and the device challenge/check-in/quarantine-send calls (the device's signature is the credential). Reviewed by listing every route.
+* **Secrets:** a search of tracked files found no secrets (one test password in a test file). `.env` is not tracked. The server refuses to start without a secret key, allowed hosts, an encryption key and a virus scanner.
+* **Production settings:** DEBUG off, secure and HttpOnly cookies, HTTPS redirect, HSTS one year, security headers: `check --deploy` shows no errors (two opt-in warnings).
+* **Audit trail and logs:** tests prove secret-looking fields are redacted from audit events at any depth and that a failed sign-in is recorded without the password (`test_audit_core.py`, `test_audit_events.py`). **Application log files were not searched for sensitive data**, and no test proves it; treat as unverified.
+* **Uploads:** stored outside web-served folders, encrypted, served only through permission-checked endpoints, content-type sniffed, scanned.
+* **Dependencies:** pip-audit and npm audit clean after the upgrade (D-115).
+* **Not done:** third-party penetration test; load test beyond 50 parallel devices; review of the Docker images and proxy configuration (no Docker here); fuzzing.
+
+### Not tested, and why (honest list)
+
+* **Real iPhone/iPad Safari, real Android, Firefox, Edge:** no such devices here. Safari storage eviction, home-screen install, and the absence of background sync on iOS are described but **untested**. The Executive Director must name a person to test.
+* **Docker Compose:** no Docker daemon; compose files were not run in this slice (owner confirmed the Slice 0 run earlier).
+* **A real browser against the real Django server:** the browser suites use a stateful fake API; the real API is tested separately in pytest. The join between them is untested.
+* **Two devices conflicting in two browsers at once**, two tabs racing for the sync lock, real network loss (offline mode of the test browser only).
+* **E-mail through a real SMTP server**, authenticator-code path of high-risk re-authentication end to end.
+* **Restore on the real server or Docker images**; off-site copy (not set up).
+* **ClamAV with the full signature set;** only test signatures.
+* **Database-level encryption at rest:** not provided by the application (needs disk encryption).
