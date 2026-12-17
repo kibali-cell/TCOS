@@ -1,6 +1,6 @@
 /* TCOS service worker: caches the application shell ONLY.
  * It never handles /api/ requests and never stores any user data. Bump VERSION to refresh. */
-const VERSION = 'tcos-shell-v1'
+const VERSION = 'tcos-shell-v2'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

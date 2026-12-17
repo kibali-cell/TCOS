@@ -1,7 +1,26 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
+import {
+  BadgeCheck,
+  Building2,
+  ClipboardCheck,
+  Contact,
+  History,
+  KeyRound,
+  Landmark,
+  LayoutDashboard,
+  MonitorSmartphone,
+  Network,
+  PauseCircle,
+  ScrollText,
+  ShieldCheck,
+  Smartphone,
+  TriangleAlert,
+  UserCog,
+  type LucideIcon,
+} from 'lucide-react'
 
-import { useCurrentUser } from '../features/auth/useAuth'
+import { useAuth, useCurrentUser } from '../features/auth/useAuth'
 import { useCan } from '../features/auth/usePermissions'
 import { api } from '../lib/api'
 import { useVault } from '../offline/hooks'
@@ -9,11 +28,29 @@ import { SignOutButton } from '../offline/SignOutButton'
 import { StatusIndicator } from '../offline/StatusIndicator'
 import { startAutoSync } from '../offline/sync'
 import { touch } from '../offline/vault'
-import { MODULES } from './modules'
+import { MODULES, MODULE_ICONS } from './modules'
+import { BrandLogo } from '../components/BrandLogo'
+import { NotificationBell } from '../components/NotificationBell'
+
+interface NavItem {
+  to: string
+  label: string
+  icon: LucideIcon
+  end?: boolean
+  badge?: number
+}
+interface NavGroup {
+  label: string
+  items: NavItem[]
+}
 
 export function Layout() {
   const [open, setOpen] = useState(false)
   const user = useCurrentUser()
+  const { state: authState } = useAuth()
+  const setupFirst =
+    authState.status === 'signed-in' &&
+    (authState.user.must_change_password || authState.twoFactor.setup_required)
   const can = useCan()
   const [badge, setBadge] = useState(0)
   const vault = useVault()
@@ -54,131 +91,113 @@ export function Layout() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [open])
 
+  const unlocked = vault.status === 'unlocked'
+  const groups: NavGroup[] = [
+    {
+      label: 'Workspace',
+      items: [
+        { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+        ...(canApprovals
+          ? [{ to: '/approvals', label: 'Approval Centre', icon: ClipboardCheck, badge }]
+          : []),
+        ...(canApprovals
+          ? [
+              {
+                to: '/approvals/board-representative',
+                label: 'Board representative',
+                icon: Landmark,
+              },
+            ]
+          : []),
+        ...(unlocked
+          ? [
+              { to: '/offline/requests', label: 'Requests on this device', icon: Smartphone },
+              { to: '/sync/issues', label: 'Sync issues', icon: TriangleAlert },
+              { to: '/sync/history', label: 'Sync history', icon: History },
+            ]
+          : []),
+      ],
+    },
+    {
+      label: 'Administration',
+      items: [
+        ...(can('users', 'VIEW')
+          ? [
+              { to: '/administration/users', label: 'Users', icon: UserCog },
+              { to: '/administration/roles', label: 'Roles and permissions', icon: ShieldCheck },
+            ]
+          : []),
+        ...(can('administration', 'VIEW')
+          ? [
+              { to: '/administration/organisation', label: 'Organisation', icon: Network },
+              {
+                to: '/administration/reference-figures',
+                label: 'Reference figures',
+                icon: BadgeCheck,
+              },
+              { to: '/directory', label: 'Directory', icon: Contact },
+            ]
+          : []),
+        ...(can('devices', 'VIEW')
+          ? [{ to: '/administration/devices', label: 'Devices', icon: MonitorSmartphone }]
+          : []),
+        ...(can('sync_review', 'VIEW')
+          ? [{ to: '/administration/held-changes', label: 'Held changes', icon: PauseCircle }]
+          : []),
+        ...(can('audit', 'VIEW')
+          ? [
+              { to: '/administration/audit', label: 'Audit log', icon: ScrollText },
+              { to: '/administration/access-review', label: 'Access review', icon: KeyRound },
+            ]
+          : []),
+      ],
+    },
+    {
+      label: 'Departments',
+      items: visibleModules.map((module) => ({
+        to: `/modules/${module.slug}`,
+        label: module.name,
+        icon: MODULE_ICONS[module.slug] ?? Building2,
+      })),
+    },
+  ].filter((group) => group.items.length > 0)
+
   const close = () => setOpen(false)
 
   return (
     <div className="app">
       <aside id="sidebar" className={`sidebar${open ? ' open' : ''}`}>
         <div className="sidebar-brand">
+          <BrandLogo size="sm" />
           <span className="brand-mark">TCOS</span>
           <span className="brand-sub">Tuleeni Orphans Home</span>
         </div>
         <nav aria-label="Main navigation">
-          <ul className="nav-list">
-            <li>
-              <NavLink to="/" end onClick={close}>
-                Dashboard
-              </NavLink>
-            </li>
-            {visibleModules.map((module) => (
-              <li key={module.slug}>
-                <NavLink to={`/modules/${module.slug}`} onClick={close}>
-                  {module.name}
-                </NavLink>
-              </li>
-            ))}
-            {canApprovals && (
-              <li>
-                <NavLink to="/approvals" onClick={close}>
-                  Approval Centre
-                  {badge > 0 && (
-                    <span className="badge" aria-label={`${badge} waiting`}>
-                      {badge}
-                    </span>
-                  )}
-                </NavLink>
-              </li>
-            )}
-            {can('users', 'VIEW') && (
-              <li>
-                <NavLink to="/administration/users" onClick={close}>
-                  Users
-                </NavLink>
-              </li>
-            )}
-            {can('users', 'VIEW') && (
-              <li>
-                <NavLink to="/administration/roles" onClick={close}>
-                  Roles and permissions
-                </NavLink>
-              </li>
-            )}
-            {can('administration', 'VIEW') && (
-              <li>
-                <NavLink to="/administration/organisation" onClick={close}>
-                  Organisation
-                </NavLink>
-              </li>
-            )}
-            {can('administration', 'VIEW') && (
-              <li>
-                <NavLink to="/administration/reference-figures" onClick={close}>
-                  Reference figures
-                </NavLink>
-              </li>
-            )}
-            {can('administration', 'VIEW') && (
-              <li>
-                <NavLink to="/directory" onClick={close}>
-                  Directory
-                </NavLink>
-              </li>
-            )}
-            {canApprovals && (
-              <li>
-                <NavLink to="/approvals/board-representative" onClick={close}>
-                  Board representative
-                </NavLink>
-              </li>
-            )}
-            {vault.status === 'unlocked' && (
-              <>
-                <li>
-                  <NavLink to="/offline/requests" onClick={close}>
-                    Requests on this device
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink to="/sync/issues" onClick={close}>
-                    Sync issues
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink to="/sync/history" onClick={close}>
-                    Sync history
-                  </NavLink>
-                </li>
-              </>
-            )}
-            {can('devices', 'VIEW') && (
-              <li>
-                <NavLink to="/administration/devices" onClick={close}>
-                  Devices
-                </NavLink>
-              </li>
-            )}
-            {can('sync_review', 'VIEW') && (
-              <li>
-                <NavLink to="/administration/held-changes" onClick={close}>
-                  Held changes
-                </NavLink>
-              </li>
-            )}
-            {can('audit', 'VIEW') && (
-              <li>
-                <NavLink to="/administration/audit" onClick={close}>
-                  Audit log
-                </NavLink>
-              </li>
-            )}
-            {can('audit', 'VIEW') && (
-              <li>
-                <NavLink to="/administration/access-review" onClick={close}>
-                  Access review
-                </NavLink>
-              </li>
-            )}
-          </ul>
+          {setupFirst && (
+            <p className="nav-locked" role="note">
+              Finish setting up your account (see My account) to unlock the menu.
+            </p>
+          )}
+          {(setupFirst ? [] : groups).map((group) => (
+            <div key={group.label} className="nav-group">
+              <p className="nav-label">{group.label}</p>
+              <ul className="nav-list">
+                {group.items.map((item) => (
+                  <li key={item.to}>
+                    <NavLink to={item.to} end={item.end} onClick={close}>
+                      <item.icon className="nav-icon" aria-hidden="true" size={18} />
+                      <span className="nav-text">{item.label}</span>
+                      {item.badge ? (
+                        <span className="badge" aria-label={`${item.badge} waiting`}>
+                          {item.badge}
+                        </span>
+                      ) : null}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </nav>
       </aside>
 
@@ -198,6 +217,7 @@ export function Layout() {
           </button>
           <span className="topbar-title">Tuleeni Children Operating System</span>
           <StatusIndicator />
+          {canApprovals && !setupFirst && <NotificationBell />}
           <div className="topbar-user">
             <Link to="/account" className="topbar-name">
               {user.full_name}

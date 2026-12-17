@@ -16,8 +16,9 @@ def uurl(user, *tail):
 
 def test_listing_needs_view_and_changing_needs_manage_users(staff, make_user):
     target = make_user("target")
-    _, hr = staff("HR_OFFICER")  # users VIEW, no MANAGE_USERS
-    assert hr.get(URL).status_code == 200
+    _, hr = staff("HR_OFFICER")  # D-121: HR has no access to the system user list at all
+    assert hr.get(URL).status_code == 403
+    assert hr.get(uurl(target)).status_code == 403
     assert (
         post(hr, URL, {"username": "x1", "email": "x1@e.org", "full_name": "X"}).status_code == 403
     )

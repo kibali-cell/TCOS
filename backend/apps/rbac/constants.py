@@ -40,6 +40,7 @@ MODULES = (
 MODULE_CODES = tuple(code for code, _ in MODULES)
 
 ADMINISTRATOR_ROLE = "ADMINISTRATOR"
+AUDITOR_ROLE = "INDEPENDENT_AUDITOR"  # formally appointed by the Board (D-120)
 
 # --- What counts as a SENSITIVE role (D-044, D-065) ------------------------------------
 # A role is sensitive when it can reach confidential data, change who may do what, or make

@@ -178,7 +178,14 @@ Run `python manage.py setup_database_roles` again after upgrading so the new his
 
 1. On a trusted computer: `age-keygen -o tcos-backup.key`. Print the **public** key line (starts `age1`). Store `tcos-backup.key` as in section 20. Put the public key in `TCOS_BACKUP_AGE_RECIPIENT`.
 2. Run daily from the server's scheduler (cron): `scripts/backup.sh` with `DATABASE_URL`, `BACKUP_DIR`, `TCOS_BACKUP_AGE_RECIPIENT` and `TCOS_PRIVATE_STORAGE_ROOT` set.
-3. **Off-site copy (required).** A backup on the same server is not a backup. Copy `BACKUP_DIR` every day to storage the institution controls in another place (for example an encrypted external disk kept by a different person, or a bucket in another provider or region held in the institution's account). Because the files are already encrypted, the storage need not be trusted. Choosing and paying for it is an **institutional decision that is still open**.
+3. **Off-site copy (required).** A backup on the same server is not a backup. Copy `BACKUP_DIR` every day to an encrypted destination controlled by the institution. The owner's direction (D-125): **prefer a provider in Tanzania that passes due diligence; if that is not technically or commercially possible, use a reputable regional provider with documented data-transfer safeguards and a contract.** Whatever is chosen must meet all of these:
+   * files are encrypted **before** they leave the server (the script already does this);
+   * the copy job uses a **separate backup account and credentials**, never the production database or hosting login, with permission only to add new files;
+   * encryption keys are kept apart from the backup files and from the hosting account;
+   * multi-factor sign-in and access logging are switched on for the backup account;
+   * a **recovery copy that an ordinary application administrator cannot change or delete** is kept (write-once/object-lock storage, or a second copy in an account only the custodians control);
+   * a restore is rehearsed regularly and the date, who did it and the result are written down.
+   Choosing and paying for the provider is an **institutional decision that is still open.**
 4. **Test a restore every quarter, and after every upgrade.** An untested backup is not a backup.
 
 **Restoring** (a new server, or after a failure): create an **empty** database and an empty file folder, then
@@ -221,7 +228,21 @@ These must be arranged by the institution before real sensitive data is stored (
 
 ## 20. Continuity: nobody should be indispensable
 
-* At least **two Administrators** hold accounts at all times, and the Executive Director knows who they are. Never share one account.
-* The institution (not a person) holds a **sealed envelope or safe record** with: the domain registrar and hosting account details, `.env` (all secrets), `TCOS_ENCRYPTION_KEY`, and the backup **private key** (`tcos-backup.key`). Keep two copies in two places, and name two custodians in the Board minutes. If the encryption key or the backup private key is lost, the uploaded files or the backups are lost for good.
-* Hosting, domain and e-mail accounts are registered to the institution using an institutional mailbox, with at least two people able to recover them.
-* When an Administrator leaves: deactivate their user, change every shared secret they knew, and record it.
+**Key custodians (owner direction, D-125).** Two positions hold the keys; neither person may be the only one able to recover the system:
+* **Custodian 1: the Executive Director**, primary organisational key custodian.
+* **Custodian 2: the Board Treasurer, or a Board representative formally appointed for this**, the independent recovery custodian.
+The Executive Director and the Board must supply the **actual names** (record them in Board minutes) before set-up is complete. **No names are recorded in this repository and none have been supplied yet.**
+
+**What the custodians hold, and how.** The backup private key (`tcos-backup.key`), `TCOS_ENCRYPTION_KEY` and any recovery key are kept under controlled, separately documented custody: each in a sealed envelope or hardware-encrypted store with a written log of who opened it and why. **Never e-mail a key, put it in a `.env` file, or keep it with the backups or on the server.** **Opening the recovery key needs both custodians together (dual authorisation).** Keep each secret in two places, held by different people. If the encryption key or the backup private key is lost, the uploaded files or the backups are lost for good.
+
+**People and accounts.**
+* At least **two Administrators** hold accounts at all times; the Executive Director knows who they are. Never share one account.
+* The institution (not a person) holds the registrar, hosting, backup-provider and e-mail account details, registered to an institutional mailbox that at least two people can recover.
+* When an Administrator leaves: deactivate their user, change every shared secret they knew, record it.
+
+## 21. Roles added by the owner's decisions (Slice 12b)
+
+* **Independent Auditor** (D-120). Appointed formally by the Board; the Board can replace them. Give the role through the Approval Centre like any sensitive role. The auditor can read the audit log, review held changes (section 17) and give the independent verification of reference figures. They cannot review a figure they changed, and cannot be the device's user or registrar for a held change. After upgrading an existing installation run `python manage.py migrate` (it creates the role); no account holds it until the Board appoints someone. Two-factor is compulsory for them.
+* **Executive Director's own two-factor reset** goes to the designated Board representative, never to the Executive Director or by default to the auditor.
+* **HR Officer** (D-121). Sees staff and employment records (the HR module). Does **not** see the system user list, roles, security settings, devices or the audit log. The upgrade removes the old user-list grant from the seeded HR role. If HR needs a person's contact details, use the existing limited people directory (name, post, department).
+* **Donors** (D-122). There is no donor role yet. The rule is already by permission: an account with only its own donor information does not need two-factor; any account that can reach sensitive financial information, administrative functions or privileged data must use it, whatever the role is called.

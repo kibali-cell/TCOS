@@ -8,7 +8,7 @@ The default grants below are a proposal for the owner's review (docs/DECISIONS.m
 No role has blanket access. Only the Administrator is broad, and only over system modules.
 """
 
-from .constants import ACTIONS, ADMINISTRATOR_ROLE, MODULE_CODES, MODULES
+from .constants import ACTIONS, ADMINISTRATOR_ROLE, AUDITOR_ROLE, MODULE_CODES, MODULES
 
 ROLES = (
     ("BOARD_MEMBER", "Board Member", "Governance oversight; approves at board level."),
@@ -29,10 +29,22 @@ ROLES = (
     ("PROJECT_MANAGER", "Project Manager", "Projects; reads finance of own department."),
     ("STOREKEEPER", "Storekeeper", "Stores and inventory."),
     ("PROCUREMENT_OFFICER", "Procurement Officer", "Procurement; reads stores."),
-    ("HR_OFFICER", "HR Officer", "Staff records; reads the user list."),
+    (
+        "HR_OFFICER",
+        "HR Officer",
+        "Staff and employment records. No access to the system user list, privileged "
+        "accounts, security settings or role management (D-121).",
+    ),
+    (
+        AUDITOR_ROLE,
+        "Independent Auditor",
+        "Formally appointed by the Board. Reads the audit log and reviews held changes and "
+        "reference figures; cannot review work or figures they prepared (D-120).",
+    ),
 )
 
 _APPROVER_ROLES = {
+    AUDITOR_ROLE,  # gives the verification of reference figures; assigned requests only
     "BOARD_MEMBER",
     "EXECUTIVE_DIRECTOR",
     "SOCIAL_WELFARE_OFFICER",
@@ -115,7 +127,11 @@ _GRANTS = {
     ],
     "HR_OFFICER": [
         ("hr", "VIEW CREATE EDIT EXPORT", "ALL"),
-        ("users", "VIEW", "ALL"),
+    ],
+    AUDITOR_ROLE: [
+        ("audit", "VIEW", "ALL"),
+        ("sync_review", "VIEW APPROVE", "ALL"),
+        ("reports", "VIEW", "ALL"),
     ],
 }
 

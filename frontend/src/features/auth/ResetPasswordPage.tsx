@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 
 import { ApiError, api, fieldErrors } from '../../lib/api'
+import { AuthShell } from '../../components/AuthShell'
 
 /**
  * The reset token travels in the URL fragment (`#token=...`), which browsers never send to the
@@ -58,70 +59,67 @@ export function ResetPasswordPage() {
     ))
 
   return (
-    <main className="login-page">
-      <div className="card login-card">
-        <p className="login-brand">TCOS</p>
-        <h1>Choose a new password</h1>
-        {done ? (
-          <>
-            <p role="status" className="status-ok">
-              Your password has been changed. You were signed out everywhere.
+    <AuthShell>
+      <h1>Choose a new password</h1>
+      {done ? (
+        <>
+          <p role="status" className="status-ok">
+            Your password has been changed. You were signed out everywhere.
+          </p>
+          <p>
+            <Link className="button primary" to="/login">
+              Sign in
+            </Link>
+          </p>
+        </>
+      ) : !token ? (
+        <>
+          <p role="alert" className="form-error">
+            This link is not complete. Open the link from your e-mail again, or ask for a new one.
+          </p>
+          <p className="small">
+            <Link to="/forgot-password">Send me a new link</Link>
+          </p>
+        </>
+      ) : (
+        <form onSubmit={onSubmit} noValidate>
+          <div className="field">
+            <label htmlFor="reset_new_password">New password</label>
+            <input
+              id="reset_new_password"
+              type="password"
+              autoComplete="new-password"
+              value={next}
+              onChange={(event) => setNext(event.target.value)}
+              aria-describedby={errors.new_password ? 'new_password-error' : 'reset-hint'}
+            />
+            <p id="reset-hint" className="muted small">
+              At least 12 characters. Avoid common passwords and your own name or username.
             </p>
-            <p>
-              <Link className="button primary" to="/login">
-                Sign in
-              </Link>
-            </p>
-          </>
-        ) : !token ? (
-          <>
+            {fieldError('new_password')}
+          </div>
+          <div className="field">
+            <label htmlFor="reset_confirm_password">Repeat new password</label>
+            <input
+              id="reset_confirm_password"
+              type="password"
+              autoComplete="new-password"
+              value={confirm}
+              onChange={(event) => setConfirm(event.target.value)}
+              aria-describedby={errors.confirm ? 'confirm-error' : undefined}
+            />
+            {fieldError('confirm')}
+          </div>
+          {general && (
             <p role="alert" className="form-error">
-              This link is not complete. Open the link from your e-mail again, or ask for a new one.
+              {general} <Link to="/forgot-password">Ask for a new link</Link>
             </p>
-            <p className="small">
-              <Link to="/forgot-password">Send me a new link</Link>
-            </p>
-          </>
-        ) : (
-          <form onSubmit={onSubmit} noValidate>
-            <div className="field">
-              <label htmlFor="reset_new_password">New password</label>
-              <input
-                id="reset_new_password"
-                type="password"
-                autoComplete="new-password"
-                value={next}
-                onChange={(event) => setNext(event.target.value)}
-                aria-describedby={errors.new_password ? 'new_password-error' : 'reset-hint'}
-              />
-              <p id="reset-hint" className="muted small">
-                At least 12 characters. Avoid common passwords and your own name or username.
-              </p>
-              {fieldError('new_password')}
-            </div>
-            <div className="field">
-              <label htmlFor="reset_confirm_password">Repeat new password</label>
-              <input
-                id="reset_confirm_password"
-                type="password"
-                autoComplete="new-password"
-                value={confirm}
-                onChange={(event) => setConfirm(event.target.value)}
-                aria-describedby={errors.confirm ? 'confirm-error' : undefined}
-              />
-              {fieldError('confirm')}
-            </div>
-            {general && (
-              <p role="alert" className="form-error">
-                {general} <Link to="/forgot-password">Ask for a new link</Link>
-              </p>
-            )}
-            <button type="submit" className="button primary" disabled={busy || !next || !confirm}>
-              {busy ? 'Saving…' : 'Set new password'}
-            </button>
-          </form>
-        )}
-      </div>
-    </main>
+          )}
+          <button type="submit" className="button primary" disabled={busy || !next || !confirm}>
+            {busy ? 'Saving…' : 'Set new password'}
+          </button>
+        </form>
+      )}
+    </AuthShell>
   )
 }

@@ -178,3 +178,32 @@ describe('change password', () => {
     })
   })
 })
+
+describe('required set-up', () => {
+  it('tells a new administrator at the top what to do, and locks the menu until then', async () => {
+    const me = ME.body as Record<string, unknown>
+    mockApi({
+      'GET /auth/me/': {
+        status: 200,
+        body: {
+          ...me,
+          two_factor: {
+            enabled: false,
+            required: true,
+            setup_required: true,
+            recovery_codes_left: 0,
+          },
+        },
+      },
+      'GET /auth/sessions/': { body: { results: [] } },
+      'GET /auth/2fa/': {
+        body: { enabled: false, required: true, setup_required: true, recovery_codes_left: 0 },
+      },
+    })
+    renderAccount()
+
+    expect(await screen.findByText('Before you can use TCOS')).toBeVisible()
+    expect(screen.getByText(/Finish setting up your account/)).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument()
+  })
+})

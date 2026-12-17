@@ -643,3 +643,24 @@ Environment: Linux container, PostgreSQL 16 (local cluster, not the Docker image
 * **Restore on the real server or Docker images**; off-site copy (not set up).
 * **ClamAV with the full signature set;** only test signatures.
 * **Database-level encryption at rest:** not provided by the application (needs disk encryption).
+
+## Slice 12b: owner rules (2026-12-03)
+
+| Command | Result |
+|---|---|
+| `pytest --create-db -q` (fresh database from migrations) | **919 passed, 1 skipped** (the real-ClamAV test, skipped because no daemon was running; it passed in Slice 12 with a daemon) |
+| `ruff check .`, `ruff format --check .`, `makemigrations --check` | clean |
+
+New file `tests/test_slice12b.py` (17 tests): HR has no user/role/device/audit permissions and gets 403 on the user list, roles, reset links and device review over the API; the migration removes the old HR grant and reverses; the Independent Auditor role is seeded narrow and requires 2FA; an auditor can review a held change but not one from their own device; a figure's independent reviewer may be an auditor but not the person who changed the number, and never the Executive Director; an accepted held change belongs to the original author and the audit names original author, approver and applier separately (also for refused applies and discards); donor rules by permission (own-data donor exempt; finance, user management, audit, export or administration permissions require 2FA; role name irrelevant; a donor gaining a permission later becomes subject). Existing tests changed for the new rules: HR user-list and role-read expectations (now 403), role count 11 to 12, seed matrix.
+
+Not run in 12b: frontend and Playwright suites (no frontend code changed since Slice 12). Not tested: the ED-reset-by-Board-representative rule was tested in Slice 7 and not changed. **Not built:** second approver for high-risk held changes; audit-coverage test for D-119.
+
+## Interface restyle (2026-12-03 and 12-04)
+
+Two passes. First the Home's logo and website colours; then, at the owner's request, the visual language of a design mock-up the owner supplied (warm near-black sidebar, cream pages, serif headings and figures, rounded cards, orange-red accent). Only the look was taken from the mock-up: its structure, sample numbers, "design preview" wording and charts were not (the system shows no invented data). Fonts (Fraunces for headings and figures, Manrope for text) and the Lucide icons are bundled with the app, so nothing is fetched from outside and it works offline. Orange is darkened to `#d23a24` for text and buttons (4.8:1 white on orange, 4.6:1 on the cream page); `#dc412a` is decoration only.
+
+Changes beyond colour: sign-in, password reset and forgot-password pages share a two-panel frame (identity on the left on wide screens, form on the right; a compact brand block on phones); the menu is grouped (Workspace, Administration, Departments) with an icon on each entry; dashboard figure cards carry an icon and an amber "reference figure" label. No menu entry, label or feature was added or removed.
+
+Results: `tsc`, `oxlint`, `prettier` clean; Vitest 160 passed; Playwright responsive suite 78 passed; Playwright offline suite 10 passed on three consecutive runs. Screenshots were checked by eye for sign-in (1280), dashboard (1280), user list and phone menu (360). Not checked by eye: the other screens (approvals, organisation, devices, roles, audit, account), tablet width, and the printed layout; their automated tests pass.
+
+Found and fixed: the offline tests' sign-in helper treated the sign-in page's own heading as proof of being signed in, so it sometimes moved on before login finished. It passed only by timing; the restyle changed the timing and exposed it. The helper now waits for the signed-in layout. This was a test fault, not a product fault.

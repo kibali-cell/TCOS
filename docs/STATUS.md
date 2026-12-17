@@ -55,6 +55,20 @@ No personal names, personal e-mails or personal accounts appear in code, configu
 
 1. Owner review of Phase One. 2. Disk encryption on the server. 3. Off-site encrypted backup running and a restore rehearsed on the real server. 4. Scanner running with updating signatures. 5. Production web image with TLS finished and run. 6. A named person tests on a real iPhone/iPad. 7. Real TZS limits ratified. 8. At least two administrators and the sealed secrets in place.
 
+## Owner decisions: implementation status (Slice 12b)
+
+| Decision | Status |
+|---|---|
+| D-116 held-change audit (author / approver / applier) | **Done and tested.** An accepted held change is applied as the original user's change (the record's requester is the author). The audit event names the approver as actor and records `original_author`, `approved_by` and `applied_by` ("system: held-change apply") as separate facts, with device, change id, outcome and time. Refused applies and discards also name the original author and the reviewer. **Not done:** a *second* approver for high-risk held changes (the owner said "may"); today the normal checks at apply time and the approval hierarchy still apply to whatever is applied, and decisions can never be applied. |
+| D-117 TZS thresholds | **Matches.** Any amount is high risk until the Board ratifies figures. **Not done:** the proposed band schedule, which Finance must prepare from real figures (low/medium/high bands, examples, approval authority) for formal Board ratification. |
+| D-118 password hashing | **Matches for the server** (Argon2id first, old hashes upgraded at next login, no forced reset). The offline vault derives its key in the browser with PBKDF2 (D-105), documented as a separate trade-off. |
+| D-119 audit by service functions | **Largely matches** (explicit service calls; signals only feed the sync change log). **Not done:** a test proving every item on the owner's list (including bulk paths and sensitive-record reads) writes an audit event in the same transaction. |
+| D-120 independent auditor; ED 2FA reset by Board representative | **Done and tested.** New seeded role *Independent Auditor* (reads the audit log; reviews held changes; can give the independent verification of reference figures; nothing else). The reviewer of a figure may be a Board Member or an Auditor, never the person who changed the number and never the Executive Director. The Executive Director's own 2FA reset is approved by the designated Board representative (already built, D-098, tested in Slice 7), not by the auditor. The auditor is appointed by the Board; **no appointment has been made**. |
+| D-121 HR Officer | **Done and tested.** HR keeps the `hr` module and has no `users` permissions, no roles, devices, audit or security settings. A migration removes the old user-list grant from an installed HR role (reversible). **Not done:** the employee directory itself (Phase Two); the existing limited name/post/department directory stays as it was. |
+| D-122 donor 2FA by permission | **Already built (D-096) and now tested for donors.** A donor with only own-record donor access is not required to use 2FA; any account whose roles reach finance, users, audit, export, administration or other sensitive permissions is, whatever the role is called. There is no donor role in the system yet (Phase Two). |
+| D-123 iPhone tester | **Pending.** The Executive Director must name one internal staff member with an iPhone or iPad; the auditor reviews the evidence but is not the tester. The Slice 10 iPhone acceptance test stays open. |
+| Backups and key custody (ADMIN_SETUP 15, 20) | **Documented, not set up.** Positions fixed by the owner; actual names, the off-site provider (due diligence, Tanzania first), the separate backup account, MFA/access logging and the immutable recovery copy are **open actions** for the institution. |
+
 ## Slice 10: Offline client
 
 | Item | Status | Notes |

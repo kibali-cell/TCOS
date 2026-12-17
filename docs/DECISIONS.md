@@ -517,3 +517,28 @@ Found by the storage-full test: the offline client queued a change first and sav
 ### D-115 Slice 12: `cryptography` upgraded to 50.0.2
 
 `pip-audit` reported known vulnerabilities in 46.0.3 (the library that encrypts files and two-factor secrets). Pinned to 50.0.2; `pip-audit` and `npm audit` are clean at the time of writing and must be re-run before go-live.
+
+## Owner decisions received after Slice 12 (2026-12-01)
+
+The owner gave these as implementation directions. They are **not** Board ratification of financial thresholds and **not** production approval. Status of each against the code is in `docs/STATUS.md` ("Owner decisions: implementation status").
+
+- **D-116 (D-110 resolved).** Applying an accepted held change keeps the original user's identity. The audit trail must show three separate facts: the original author (the device's user), the independent reviewer who authorised it, and the system process that applied it; plus approval time, original device, change details and outcome. The reviewer must never appear as the author and may not review their own changes. Sensitive or high-risk changes need the additional approval or online re-entry their workflow requires.
+- **D-117 (TZS thresholds).** No numbers are invented or activated. Until the Board ratifies figures, any request or transaction with an amount is high risk. A proposed schedule is to be prepared for Board review from real transaction patterns, budgets and exposure; the final figures are recorded as a formal Board decision before activation.
+- **D-118 (password hashing).** Argon2id on the server, using the maintained backend implementation; no browser WebAssembly dependency for password hashing. Existing hashes migrate on next login; no forced resets. Client-side key derivation (offline vault, D-105) stays PBKDF2 and is documented separately with its trade-offs.
+- **D-119 (audit).** Critical events are written by explicit service-layer functions inside the same transaction as the operation (financial transactions and approvals, user/role/permission changes, sensitive record access and changes, 2FA resets and security changes, held-change approvals). Model signals may only supplement. Bulk and other paths that bypass signals must be covered.
+- **D-120 (independent reviewer).** May be a formally appointed independent auditor, not only a Board Member; may not review figures they prepared; the Board appoints and replaces them. The Executive Director's own 2FA reset goes to the separately designated Board representative, not the auditor by default.
+- **D-121 (HR Officer).** HR sees the employee directory and relevant employment records, not the full system user list, privileged account information, security settings or role management. Sensitive HR fields are permission-controlled.
+- **D-122 (donor two-factor).** Mandatory 2FA is decided by permission, not role name: required for any account that can reach sensitive financial information, administrative functions or privileged organisational data; not for donors who see only their own donor information and giving history.
+- **D-123 (iPhone tester).** Still outstanding. The Executive Director must name one internal staff member with an iPhone. The auditor is not the operational tester. The Slice 10 iPhone acceptance test stays **pending**.
+
+### D-124 Slice 12b: how the owner's directions were built
+
+* **Independent Auditor role** (`INDEPENDENT_AUDITOR`): `audit` VIEW, `sync_review` VIEW/APPROVE, `reports` VIEW, plus the ordinary "own requests" and "assigned approvals" cells so they can give a figure verification. Sensitive, so it requires two-factor by the existing permission rule. Installed databases get the role from migration `rbac.0005` (or `seed_rbac`).
+* **Figure reviewer** may hold `BOARD_MEMBER` or `INDEPENDENT_AUDITOR`, not `EXECUTIVE_DIRECTOR`, and never the person who last changed the number.
+* **HR**: the seeded HR Officer loses `users` VIEW. This is a deliberate narrowing the owner asked for; migration `rbac.0005` removes only that grant, only from the system-seeded role, and its reverse puts it back. Other edits an administrator made to roles are untouched.
+* **Held changes**: three identities are kept apart in the audit metadata (`original_author`, `approved_by`, `applied_by`); the applied record belongs to the original author.
+* **Not built, by decision of scope**: second approver for high-risk held changes; audit-coverage test (D-119); the Finance band proposal (needs real data).
+
+### D-125 Backup destination and key custody (owner direction, 2026-12-03)
+
+Off-site destination: an encrypted store in Tanzania if a provider passes due diligence; otherwise a reputable regional provider with documented transfer safeguards and a contract. Requirements: encrypted before leaving the server; a **separate backup account and credentials** (never the production database login); encryption keys kept apart from backup files and from the hosting account; MFA and access logging on; restore tested regularly and the result recorded; one recovery copy that an ordinary application administrator cannot alter or delete (object-lock/write-once or a copy under a different account). Custodian 1: Executive Director (primary key custodian). Custodian 2: Board Treasurer or a formally appointed Board representative (independent recovery custodian). Neither may be the only person able to recover the system. Keys are never e-mailed, never in `.env`, never stored with backups; access to the recovery key needs **two people authorising together**. The people's names are to be supplied by the Executive Director and the Board; none are recorded here.

@@ -373,13 +373,14 @@ def test_cannot_remove_your_own_roles(admin):
 
 
 def test_a_user_without_manage_users_cannot_change_anything(staff, make_user):
-    """Executive Director and HR Officer may look at roles but never change them."""
+    """Neither the Director nor HR can change roles; only the Director may read them."""
     target = make_user("target.user")
     for code in ("EXECUTIVE_DIRECTOR", "HR_OFFICER"):
         user, client = staff(code, username=f"{code.lower()}.x".replace("_", "."))
         role = Role.objects.get(code=code)
         storekeeper = Role.objects.get(code="STOREKEEPER")
-        assert client.get(ROLES).status_code == 200  # may read
+        # The Executive Director may read roles; HR may not (D-121: no role management view).
+        assert client.get(ROLES).status_code == (200 if code == "EXECUTIVE_DIRECTOR" else 403)
         assert patch(client, f"{ROLES}{storekeeper.pk}/", {"name": "x"}).status_code == 403
         assert (
             put(client, grants_url(role), {"grants": [cell("medical", "VIEW")]}).status_code == 403

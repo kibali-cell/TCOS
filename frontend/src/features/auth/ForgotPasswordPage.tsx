@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 
 import { ApiError, api } from '../../lib/api'
+import { AuthShell } from '../../components/AuthShell'
 
 /** Always shows the same confirmation, whether or not the account exists. */
 export function ForgotPasswordPage() {
@@ -32,58 +33,51 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <main className="login-page">
-      <div className="card login-card">
-        <p className="login-brand">TCOS</p>
-        <h1>Forgot your password?</h1>
-        {message ? (
-          <>
-            <p role="status" className="status-ok">
-              {message}
-            </p>
-            <p className="small">
-              <Link to="/login">Back to sign in</Link>
-            </p>
-          </>
-        ) : (
-          <>
-            <p className="muted">
-              Enter your username or e-mail address. If an account matches, we send a link to the
-              e-mail address on record.
-            </p>
-            <form onSubmit={onSubmit} noValidate>
-              <div className="field">
-                <label htmlFor="identifier">Username or e-mail</label>
-                <input
-                  id="identifier"
-                  name="identifier"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  required
-                  value={identifier}
-                  onChange={(event) => setIdentifier(event.target.value)}
-                />
-              </div>
-              {error && (
-                <p role="alert" className="form-error">
-                  {error}
-                </p>
-              )}
-              <button
-                type="submit"
-                className="button primary"
-                disabled={busy || !identifier.trim()}
-              >
-                {busy ? 'Sending…' : 'Send reset link'}
-              </button>
-            </form>
-            <p className="small">
-              <Link to="/login">Back to sign in</Link>
-            </p>
-          </>
-        )}
-      </div>
-    </main>
+    <AuthShell>
+      <h1>Forgot your password?</h1>
+      {message ? (
+        <>
+          <p role="status" className="status-ok">
+            {message}
+          </p>
+          <p className="small">
+            <Link to="/login">Back to sign in</Link>
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="muted">
+            Enter your username or e-mail address. If an account matches, we send a link to the
+            e-mail address on record.
+          </p>
+          <form onSubmit={onSubmit} noValidate>
+            <div className="field">
+              <label htmlFor="identifier">Username or e-mail</label>
+              <input
+                id="identifier"
+                name="identifier"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                required
+                value={identifier}
+                onChange={(event) => setIdentifier(event.target.value)}
+              />
+            </div>
+            {error && (
+              <p role="alert" className="form-error">
+                {error}
+              </p>
+            )}
+            <button type="submit" className="button primary" disabled={busy || !identifier.trim()}>
+              {busy ? 'Sending…' : 'Send reset link'}
+            </button>
+          </form>
+          <p className="small">
+            <Link to="/login">Back to sign in</Link>
+          </p>
+        </>
+      )}
+    </AuthShell>
   )
 }

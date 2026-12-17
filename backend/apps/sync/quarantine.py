@@ -50,6 +50,37 @@ def _parsed(change: QuarantinedChange) -> dict:
     }
 
 
+APPLIER = "system: held-change apply"  # the process that executes an approved change (D-116)
+
+
+def identities(actor, change: QuarantinedChange) -> dict:
+    """The three separate parties to an accepted held change, for the audit trail (D-116).
+
+    * ``original_author``: the person whose device made the change. The change is applied
+      as theirs; the reviewer never appears as its author.
+    * ``approved_by``: the independent reviewer who authorised applying it.
+    * ``applied_by``: the system process that executed it.
+    """
+    device = change.device
+    user = device.assigned_user
+    return {
+        "original_author": str(user.pk),
+        "original_author_name": user.full_name,
+        "approved_by": str(actor.pk),
+        "approved_by_name": actor.full_name,
+        "applied_by": APPLIER,
+        "device": str(device.pk),
+        "device_name": device.name,
+        "change_id": str(change.pk),
+        "entity_type": change.entity_type,
+        "entity_id": change.entity_id,
+        "operation": change.operation,
+        "originally_sent_at": change.client_created_at.isoformat()
+        if change.client_created_at
+        else None,
+    }
+
+
 def _refuse(actor, change, outcome: Outcome):
     audit(
         audit_events.QUARANTINE_APPLY_REFUSED,
@@ -57,7 +88,11 @@ def _refuse(actor, change, outcome: Outcome):
         success=False,
         object_type="devices.QuarantinedChange",
         object_id=change.pk,
-        metadata={"status": outcome.status, "reason_code": outcome.reason_code},
+        metadata={
+            "status": outcome.status,
+            "reason_code": outcome.reason_code,
+            **identities(actor, change),
+        },
     )
     raise ValidationError(
         {
@@ -143,10 +178,11 @@ def accept(actor, change: QuarantinedChange, note: str) -> QuarantinedChange:
                 object_id=change.pk,
                 changes={"review_status": {"from": "PENDING", "to": "ACCEPTED"}},
                 metadata={
-                    "device": str(device.pk),
-                    "entity_type": change.entity_type,
-                    "entity_id": change.entity_id,
+                    **identities(actor, change),
                     "applied": True,
+                    "outcome": outcome.status,
+                    "result_version": outcome.version,
+                    "approved_at": now.isoformat(),
                     "on_behalf_of": str(user.pk),
                 },
             )

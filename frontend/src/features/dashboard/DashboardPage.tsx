@@ -1,16 +1,40 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import {
+  Baby,
+  Briefcase,
+  CircleDot,
+  FolderKanban,
+  House,
+  UsersRound,
+  type LucideIcon,
+} from 'lucide-react'
+
 import { api } from '../../lib/api'
 import { formatDateTime } from '../../lib/format'
 import { SystemStatus } from '../status/SystemStatus'
 import { describeError } from '../approvals/describeError'
 import type { ActivityRow, DashboardData, Figure } from './types'
 
+const FIGURE_ICONS: Record<string, LucideIcon> = {
+  total_children: Baby,
+  residential_children: House,
+  outreach_children: UsersRound,
+  total_employees: Briefcase,
+  active_projects: FolderKanban,
+}
+
 export function FigureCard({ figure }: { figure: Figure }) {
+  const Icon = FIGURE_ICONS[figure.key] ?? CircleDot
   return (
     <div className="card figure" data-source={figure.source}>
-      <div className="muted">{figure.label}</div>
+      <div className="figure-head">
+        <span className="muted">{figure.label}</span>
+        <span className="figure-icon" aria-hidden="true">
+          <Icon size={18} />
+        </span>
+      </div>
       <div className="figure-value">{figure.value === null ? '—' : figure.value}</div>
       <div className={`badge${figure.source === 'live' ? '' : ' warn'}`}>{figure.source_label}</div>
       {figure.source === 'live' && figure.reference_value !== null && (
@@ -80,13 +104,25 @@ export function DashboardPage() {
             </section>
           )}
           {data.approvals && (
-            <section className="card" aria-label="Approvals">
+            <section
+              className={`card approvals-card${data.approvals.waiting_for_me > 0 ? ' urgent' : ''}`}
+              aria-label="Approvals"
+            >
               <h2>Approvals</h2>
-              <p>
-                <strong>{data.approvals.waiting_for_me}</strong> waiting for your decision ·{' '}
-                <strong>{data.approvals.open_in_my_scope}</strong> open in your area ·{' '}
-                <strong>{data.approvals.mine_open}</strong> of your own requests open
-              </p>
+              <div className="approval-stats">
+                <div className="approval-stat lead">
+                  <span className="approval-number">{data.approvals.waiting_for_me}</span>
+                  <span>waiting for your decision</span>
+                </div>
+                <div className="approval-stat">
+                  <span className="approval-number">{data.approvals.open_in_my_scope}</span>
+                  <span>open in your area</span>
+                </div>
+                <div className="approval-stat">
+                  <span className="approval-number">{data.approvals.mine_open}</span>
+                  <span>of your own requests open</span>
+                </div>
+              </div>
               <Link to="/approvals" className="no-print">
                 Open the Approval Centre
               </Link>

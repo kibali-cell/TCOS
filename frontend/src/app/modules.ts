@@ -1,5 +1,21 @@
 /** The twelve institutional modules. Navigation entries only: none of them is
  *  built yet, and each one says so plainly instead of showing a fake screen. */
+import {
+  Baby,
+  Boxes,
+  Building2,
+  ChartColumnBig,
+  GraduationCap,
+  HandHeart,
+  HeartHandshake,
+  Stethoscope,
+  ShoppingCart,
+  Users,
+  Wallet,
+  FolderKanban,
+  type LucideIcon,
+} from 'lucide-react'
+
 export interface ModuleInfo {
   slug: string
   name: string
@@ -21,3 +37,18 @@ export const MODULES: readonly ModuleInfo[] = [
   { slug: 'donors', permission: 'donors', name: 'Donor Management' },
   { slug: 'reports', permission: 'reports', name: 'Reports and Analytics' },
 ]
+
+export const MODULE_ICONS: Record<string, LucideIcon> = {
+  administration: Building2,
+  'social-welfare': HeartHandshake,
+  'child-profiles': Baby,
+  education: GraduationCap,
+  medical: Stethoscope,
+  finance: Wallet,
+  projects: FolderKanban,
+  'human-resources': Users,
+  procurement: ShoppingCart,
+  stores: Boxes,
+  donors: HandHeart,
+  reports: ChartColumnBig,
+}

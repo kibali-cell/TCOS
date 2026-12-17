@@ -10,7 +10,8 @@ async function signIn(page: Page) {
   await page.getByLabel('Username').fill('alice')
   await page.getByLabel('Password').fill(PASSWORD)
   await page.getByRole('button', { name: /sign in/i }).click()
-  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+  // The sign-in page has its own h1, so wait for something only a signed-in page has.
+  await expect(page.locator('#sidebar')).toBeAttached()
 }
 
 /** Sign in, register this browser, then sign in again so local encrypted data is set up. */

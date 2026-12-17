@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation } from 'react-router-dom'
 
 import { ApiError, fieldErrors } from '../../lib/api'
 import { useAuth } from './useAuth'
+import { AuthShell } from '../../components/AuthShell'
 
 export function LoginPage() {
   const { state, signIn, completeTwoFactor } = useAuth()
@@ -70,109 +71,28 @@ export function LoginPage() {
 
   if (secondStep) {
     return (
-      <main className="login-page">
-        <div className="card login-card">
-          <p className="login-brand">TCOS</p>
-          <h1>Second step</h1>
-          <p className="muted">
-            {useRecovery
-              ? 'Enter one of your recovery codes. Each works only once.'
-              : 'Enter the 6-digit code from your authenticator app.'}
-          </p>
-          <form onSubmit={onSubmitCode} noValidate>
-            <div className="field">
-              <label htmlFor="two-factor-code">
-                {useRecovery ? 'Recovery code' : 'Authenticator code'}
-              </label>
-              <input
-                id="two-factor-code"
-                name="code"
-                autoComplete="one-time-code"
-                inputMode={useRecovery ? 'text' : 'numeric'}
-                autoCapitalize="none"
-                spellCheck={false}
-                required
-                value={code}
-                onChange={(event) => setCode(event.target.value)}
-              />
-            </div>
-            {error && (
-              <p role="alert" className="form-error">
-                {error}
-              </p>
-            )}
-            <button type="submit" className="button primary" disabled={busy || !code.trim()}>
-              {busy ? 'Checking…' : 'Verify'}
-            </button>
-          </form>
-          <p className="small">
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => {
-                setUseRecovery((value) => !value)
-                setCode('')
-                setError(null)
-              }}
-            >
-              {useRecovery ? 'Use the authenticator app instead' : 'Use a recovery code instead'}
-            </button>
-          </p>
-          <p className="small">
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => {
-                setSecondStep(false)
-                setCode('')
-                setError(null)
-              }}
-            >
-              Start again
-            </button>
-          </p>
-        </div>
-      </main>
-    )
-  }
-
-  return (
-    <main className="login-page">
-      <div className="card login-card">
-        <p className="login-brand">TCOS</p>
-        <h1>Sign in</h1>
-        <p className="muted">Tuleeni Orphans Home</p>
-
-        {state.status === 'anonymous' && state.sessionEnded && (
-          <p className="notice" role="status">
-            Your session has ended. Please sign in again.
-          </p>
-        )}
-
-        <form onSubmit={onSubmit} noValidate>
+      <AuthShell>
+        <h1>Second step</h1>
+        <p className="muted">
+          {useRecovery
+            ? 'Enter one of your recovery codes. Each works only once.'
+            : 'Enter the 6-digit code from your authenticator app.'}
+        </p>
+        <form onSubmit={onSubmitCode} noValidate>
           <div className="field">
-            <label htmlFor="username">Username</label>
+            <label htmlFor="two-factor-code">
+              {useRecovery ? 'Recovery code' : 'Authenticator code'}
+            </label>
             <input
-              id="username"
-              name="username"
-              autoComplete="username"
+              id="two-factor-code"
+              name="code"
+              autoComplete="one-time-code"
+              inputMode={useRecovery ? 'text' : 'numeric'}
               autoCapitalize="none"
               spellCheck={false}
               required
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
             />
           </div>
           {error && (
@@ -180,18 +100,89 @@ export function LoginPage() {
               {error}
             </p>
           )}
-          <button
-            type="submit"
-            className="button primary"
-            disabled={busy || !username || !password}
-          >
-            {busy ? 'Signing in…' : 'Sign in'}
+          <button type="submit" className="button primary" disabled={busy || !code.trim()}>
+            {busy ? 'Checking…' : 'Verify'}
           </button>
         </form>
         <p className="small">
-          <Link to="/forgot-password">Forgot your password?</Link>
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              setUseRecovery((value) => !value)
+              setCode('')
+              setError(null)
+            }}
+          >
+            {useRecovery ? 'Use the authenticator app instead' : 'Use a recovery code instead'}
+          </button>
         </p>
-      </div>
-    </main>
+        <p className="small">
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              setSecondStep(false)
+              setCode('')
+              setError(null)
+            }}
+          >
+            Start again
+          </button>
+        </p>
+      </AuthShell>
+    )
+  }
+
+  return (
+    <AuthShell>
+      <h1>Sign in</h1>
+      <p className="muted">Tuleeni Orphans Home</p>
+
+      {state.status === 'anonymous' && state.sessionEnded && (
+        <p className="notice" role="status">
+          Your session has ended. Please sign in again.
+        </p>
+      )}
+
+      <form onSubmit={onSubmit} noValidate>
+        <div className="field">
+          <label htmlFor="username">Username</label>
+          <input
+            id="username"
+            name="username"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            required
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="password">Password</label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </div>
+        {error && (
+          <p role="alert" className="form-error">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="button primary" disabled={busy || !username || !password}>
+          {busy ? 'Signing in…' : 'Sign in'}
+        </button>
+      </form>
+      <p className="small">
+        <Link to="/forgot-password">Forgot your password?</Link>
+      </p>
+    </AuthShell>
   )
 }

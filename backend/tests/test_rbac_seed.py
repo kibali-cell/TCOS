@@ -97,7 +97,12 @@ DEFAULT_MATRIX = {
     },
     "HR_OFFICER": {
         "hr": "VIEW:ALL CREATE:ALL EDIT:ALL EXPORT:ALL",
-        "users": "VIEW:ALL",
+        "approvals": "CREATE:OWN VIEW:ASSIGNED APPROVE:ASSIGNED REJECT:ASSIGNED",
+    },
+    "INDEPENDENT_AUDITOR": {
+        "audit": "VIEW:ALL",
+        "sync_review": "VIEW:ALL APPROVE:ALL",
+        "reports": "VIEW:ALL",
         "approvals": "CREATE:OWN VIEW:ASSIGNED APPROVE:ASSIGNED REJECT:ASSIGNED",
     },
 }
@@ -125,10 +130,10 @@ def test_catalogue_has_every_module_and_action(db):
     }
 
 
-def test_the_eleven_default_roles_exist_and_are_protected(db):
+def test_the_twelve_default_roles_exist_and_are_protected(db):
     assert sorted(Role.objects.values_list("code", flat=True)) == sorted(ROLE_CODES)
-    assert len(ROLE_CODES) == 11
-    assert Role.objects.filter(is_system=True).count() == 11
+    assert len(ROLE_CODES) == 12
+    assert Role.objects.filter(is_system=True).count() == 12
     assert not Role.objects.filter(is_active=False).exists()
 
 

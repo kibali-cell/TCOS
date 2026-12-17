@@ -20,9 +20,10 @@ from apps.core.models import ReferenceFigure, ReferenceFigureVerification
 
 ED = ReferenceFigureVerification.Capacity.EXECUTIVE_DIRECTOR
 REVIEWER = ReferenceFigureVerification.Capacity.INDEPENDENT_REVIEWER
-# The independent reviewer comes from outside management: a Board Member (D-097). It is one
-# line to change if the Board names an external auditor role later.
-REVIEWER_ROLE = "BOARD_MEMBER"
+# The independent reviewer comes from outside management: a Board Member (D-097) or a
+# formally appointed Independent Auditor (D-120). Either may not review a figure they
+# personally prepared (``last_changed_by``), and neither may be the Executive Director.
+REVIEWER_ROLES = ("BOARD_MEMBER", "INDEPENDENT_AUDITOR")
 ED_ROLE = "EXECUTIVE_DIRECTOR"
 
 
@@ -46,7 +47,7 @@ def capacities_open_to(user: User, figure: ReferenceFigure) -> list[str]:
         options.append(ED)
     if (
         REVIEWER not in taken
-        and board.holds_role_code(user, REVIEWER_ROLE)
+        and any(board.holds_role_code(user, code) for code in REVIEWER_ROLES)
         and not board.holds_role_code(user, ED_ROLE)
         and figure.last_changed_by_id != user.pk
     ):

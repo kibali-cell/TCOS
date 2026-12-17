@@ -555,7 +555,16 @@ def _discard(actor: User, change: QuarantinedChange, note: str):
         object_type="devices.QuarantinedChange",
         object_id=change.pk,
         changes={"review_status": {"from": "PENDING", "to": "DISCARDED"}},
-        metadata={"device": str(change.device_id), "applied": False},
+        metadata={
+            "device": str(change.device_id),
+            "applied": False,
+            "original_author": str(change.device.assigned_user_id),
+            "approved_by": str(actor.pk),
+            "decision": "DISCARDED",
+            "change_id": str(change.pk),
+            "entity_type": change.entity_type,
+            "entity_id": change.entity_id,
+        },
     )
     return change
 

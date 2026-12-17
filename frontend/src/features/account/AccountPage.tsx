@@ -19,6 +19,23 @@ export function AccountPage() {
     <>
       <h1>My account</h1>
 
+      {(user.must_change_password ||
+        (state.status === 'signed-in' && state.twoFactor.setup_required)) && (
+        <section className="card notice setup-banner" role="status" aria-label="Setup required">
+          <h2>Before you can use TCOS</h2>
+          <ul>
+            {user.must_change_password && <li>Choose a new password (Change password, below).</li>}
+            {state.status === 'signed-in' && state.twoFactor.setup_required && (
+              <li>
+                Set up two-factor sign-in (Two-factor sign-in, below). Your role requires it. You
+                need an authenticator app on your phone.
+              </li>
+            )}
+          </ul>
+          <p className="muted small">The rest of the menu unlocks when these are done.</p>
+        </section>
+      )}
+
       <section className="card" aria-labelledby="profile-heading">
         <h2 id="profile-heading">Profile</h2>
         <dl className="details">
@@ -52,6 +69,9 @@ export function AccountPage() {
         <p className="muted small">To change your name or email, ask an administrator.</p>
       </section>
 
+      {state.status === 'signed-in' &&
+        state.twoFactor.setup_required &&
+        !user.must_change_password && <TwoFactorPanel />}
       <ChangePasswordForm
         forced={user.must_change_password}
         onChanged={() => {
@@ -59,7 +79,11 @@ export function AccountPage() {
           setReloadKey((value) => value + 1)
         }}
       />
-      <TwoFactorPanel />
+      {!(
+        state.status === 'signed-in' &&
+        state.twoFactor.setup_required &&
+        !user.must_change_password
+      ) && <TwoFactorPanel />}
       <SessionsPanel reloadKey={reloadKey} />
       <OfflinePanel />
 
