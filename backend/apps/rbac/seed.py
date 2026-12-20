@@ -8,7 +8,14 @@ The default grants below are a proposal for the owner's review (docs/DECISIONS.m
 No role has blanket access. Only the Administrator is broad, and only over system modules.
 """
 
-from .constants import ACTIONS, ADMINISTRATOR_ROLE, AUDITOR_ROLE, MODULE_CODES, MODULES
+from .constants import (
+    ACTIONS,
+    ADMINISTRATOR_ROLE,
+    AUDITOR_ROLE,
+    MODULE_CODES,
+    MODULES,
+    SAFEGUARDING_LEAD_ROLE,
+)
 
 ROLES = (
     ("BOARD_MEMBER", "Board Member", "Governance oversight; approves at board level."),
@@ -36,6 +43,11 @@ ROLES = (
         "accounts, security settings or role management (D-121).",
     ),
     (
+        SAFEGUARDING_LEAD_ROLE,
+        "Safeguarding Lead",
+        "Owns the safeguarding register and decides who may see restricted case notes (D-126).",
+    ),
+    (
         AUDITOR_ROLE,
         "Independent Auditor",
         "Formally appointed by the Board. Reads the audit log and reviews held changes and "
@@ -44,6 +56,7 @@ ROLES = (
 )
 
 _APPROVER_ROLES = {
+    SAFEGUARDING_LEAD_ROLE,
     AUDITOR_ROLE,  # gives the verification of reference figures; assigned requests only
     "BOARD_MEMBER",
     "EXECUTIVE_DIRECTOR",
@@ -96,13 +109,21 @@ _GRANTS = {
     "SOCIAL_WELFARE_OFFICER": [
         ("social_welfare", "VIEW CREATE EDIT", "ALL"),
         ("children", "VIEW CREATE EDIT", "ALL"),
+        ("safeguarding", "CREATE", "ALL"),  # may raise a concern; cannot read others'
     ],
     "EDUCATION_OFFICER": [
         ("education", "VIEW CREATE EDIT", "ALL"),
         ("children", "VIEW", "ALL"),
+        ("safeguarding", "CREATE", "ALL"),
     ],
     "MEDICAL_OFFICER": [
         ("medical", "VIEW CREATE EDIT", "ALL"),
+        ("children", "VIEW", "ALL"),
+        ("safeguarding", "CREATE", "ALL"),
+    ],
+    SAFEGUARDING_LEAD_ROLE: [
+        ("safeguarding", "VIEW CREATE EDIT APPROVE", "ALL"),
+        ("social_welfare", "VIEW", "ALL"),
         ("children", "VIEW", "ALL"),
     ],
     "FINANCE_OFFICER": [

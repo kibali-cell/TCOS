@@ -155,7 +155,7 @@ export function Layout() {
     {
       label: 'Departments',
       items: visibleModules.map((module) => ({
-        to: `/modules/${module.slug}`,
+        to: module.to ?? `/modules/${module.slug}`,
         label: module.name,
         icon: MODULE_ICONS[module.slug] ?? Building2,
       })),

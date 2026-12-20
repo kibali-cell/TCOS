@@ -22,6 +22,7 @@ MODULES = (
     ("administration", "Institutional Administration"),
     ("social_welfare", "Social Welfare Management"),
     ("children", "Child Profile Management"),
+    ("safeguarding", "Safeguarding"),
     ("education", "Education Management"),
     ("medical", "Medical Management"),
     ("finance", "Financial Management"),
@@ -40,6 +41,7 @@ MODULES = (
 MODULE_CODES = tuple(code for code, _ in MODULES)
 
 ADMINISTRATOR_ROLE = "ADMINISTRATOR"
+SAFEGUARDING_LEAD_ROLE = "SAFEGUARDING_LEAD"  # D-126
 AUDITOR_ROLE = "INDEPENDENT_AUDITOR"  # formally appointed by the Board (D-120)
 
 # --- What counts as a SENSITIVE role (D-044, D-065) ------------------------------------
@@ -50,6 +52,7 @@ SENSITIVE_MODULES = {
     "administration": "change the organisation, approval routes and settings",
     "children": "see child profiles",
     "social_welfare": "see child welfare cases",
+    "safeguarding": "see safeguarding concerns and restricted case notes",
     "medical": "see medical records",
     "finance": "see or change financial records",
     "hr": "see staff personal records",

@@ -59,16 +59,19 @@ DEFAULT_MATRIX = {
     "SOCIAL_WELFARE_OFFICER": {
         "social_welfare": "VIEW:ALL CREATE:ALL EDIT:ALL",
         "children": "VIEW:ALL CREATE:ALL EDIT:ALL",
+        "safeguarding": "CREATE:ALL",
         "approvals": "CREATE:OWN VIEW:ASSIGNED APPROVE:ASSIGNED REJECT:ASSIGNED",
     },
     "EDUCATION_OFFICER": {
         "education": "VIEW:ALL CREATE:ALL EDIT:ALL",
         "children": "VIEW:ALL",
+        "safeguarding": "CREATE:ALL",
         "approvals": "CREATE:OWN VIEW:ASSIGNED APPROVE:ASSIGNED REJECT:ASSIGNED",
     },
     "MEDICAL_OFFICER": {
         "medical": "VIEW:ALL CREATE:ALL EDIT:ALL",
         "children": "VIEW:ALL",
+        "safeguarding": "CREATE:ALL",
         "approvals": "CREATE:OWN VIEW:ASSIGNED APPROVE:ASSIGNED REJECT:ASSIGNED",
     },
     "FINANCE_OFFICER": {
@@ -99,6 +102,12 @@ DEFAULT_MATRIX = {
         "hr": "VIEW:ALL CREATE:ALL EDIT:ALL EXPORT:ALL",
         "approvals": "CREATE:OWN VIEW:ASSIGNED APPROVE:ASSIGNED REJECT:ASSIGNED",
     },
+    "SAFEGUARDING_LEAD": {
+        "safeguarding": "VIEW:ALL CREATE:ALL EDIT:ALL APPROVE:ALL",
+        "social_welfare": "VIEW:ALL",
+        "children": "VIEW:ALL",
+        "approvals": "CREATE:OWN VIEW:ASSIGNED APPROVE:ASSIGNED REJECT:ASSIGNED",
+    },
     "INDEPENDENT_AUDITOR": {
         "audit": "VIEW:ALL",
         "sync_review": "VIEW:ALL APPROVE:ALL",
@@ -124,7 +133,7 @@ def stored_cells(code):
 
 
 def test_catalogue_has_every_module_and_action(db):
-    assert Permission.objects.count() == len(MODULE_CODES) * len(ACTIONS) == 136
+    assert Permission.objects.count() == len(MODULE_CODES) * len(ACTIONS) == 144
     assert set(Permission.objects.values_list("module", "action")) == {
         (m, a) for m in MODULE_CODES for a in ACTIONS
     }
@@ -132,8 +141,8 @@ def test_catalogue_has_every_module_and_action(db):
 
 def test_the_twelve_default_roles_exist_and_are_protected(db):
     assert sorted(Role.objects.values_list("code", flat=True)) == sorted(ROLE_CODES)
-    assert len(ROLE_CODES) == 12
-    assert Role.objects.filter(is_system=True).count() == 12
+    assert len(ROLE_CODES) == 13
+    assert Role.objects.filter(is_system=True).count() == 13
     assert not Role.objects.filter(is_active=False).exists()
 
 
@@ -182,7 +191,11 @@ def test_nobody_can_approve_without_the_assigned_scope(db):
         for (module, action), scope in stored_cells(code).items():
             # Devices and held changes are not routed through an approval chain: their
             # decisions are separated by role and by an independence check (D-085 #1, #2).
-            if action in ("APPROVE", "REJECT") and module not in ("devices", "sync_review"):
+            if action in ("APPROVE", "REJECT") and module not in (
+                "devices",
+                "sync_review",
+                "safeguarding",  # the lead names who sees restricted records (D-126)
+            ):
                 assert scope == "ASSIGNED", (code, module)
 
 

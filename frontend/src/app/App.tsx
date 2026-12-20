@@ -12,6 +12,9 @@ import { LimitsPage } from '../features/approvals/LimitsPage'
 import { NewRequestPage } from '../features/approvals/NewRequestPage'
 import { RequestDetailPage } from '../features/approvals/RequestDetailPage'
 import { RoleGrantPage } from '../features/approvals/RoleGrantPage'
+import { ChildDetailPage } from '../features/children/ChildDetailPage'
+import { ChildrenPage } from '../features/children/ChildrenPage'
+import { WelfarePage } from '../features/children/WelfarePage'
 import { DevicesPage } from '../features/devices/DevicesPage'
 import { HeldChangesPage } from '../features/devices/HeldChangesPage'
 import { AuditLogPage } from '../features/audit/AuditLogPage'
@@ -59,6 +62,11 @@ export function App() {
           <Route element={<RequirePermission module="audit" action="VIEW" />}>
             <Route path="administration/audit" element={<AuditLogPage />} />
             <Route path="administration/access-review" element={<AccessReviewPage />} />
+          </Route>
+          <Route element={<RequirePermission module="children" action="VIEW" />}>
+            <Route path="children" element={<ChildrenPage />} />
+            <Route path="children/:id" element={<ChildDetailPage />} />
+            <Route path="welfare" element={<WelfarePage />} />
           </Route>
           <Route element={<RequirePermission module="devices" action="VIEW" />}>
             <Route path="administration/devices" element={<DevicesPage />} />

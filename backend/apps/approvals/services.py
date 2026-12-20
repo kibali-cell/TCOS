@@ -34,6 +34,8 @@ from apps.rbac.permissions import can, filter_queryset
 from . import limits
 from .models import (
     BOARD_REP_DESIGNATION,
+    CHILD_ADMISSION,
+    CHILD_EXIT,
     GENERAL,
     OPEN_STATUSES,
     ROLE_GRANT,
@@ -307,6 +309,17 @@ def build_route(request: ApprovalRequest) -> list[dict]:
                     "no_escalation": True,
                 }
             ]
+        return [
+            {
+                "type": "ROLES",
+                "role_codes": [ED],
+                "order": 1,
+                "label": "Executive Director",
+                "source": "SYSTEM",
+                "no_escalation": True,
+            }
+        ]
+    if request.request_type in (CHILD_ADMISSION, CHILD_EXIT):
         return [
             {
                 "type": "ROLES",
@@ -829,9 +842,15 @@ def _run_executor(request, approver):
         _execute_board_rep(request, approver)
     elif request.request_type == TWO_FACTOR_RESET:
         _execute_two_factor_reset(request, approver)
+    elif request.request_type in (CHILD_ADMISSION, CHILD_EXIT):
+        _execute_child_change(request, approver)
 
 
 def _run_closed(request, actor):
+    if request.request_type in (CHILD_ADMISSION, CHILD_EXIT):
+        from apps.children import services as child_services
+
+        child_services.release_pending(request)
     if request.request_type == TZS_LIMITS_CHANGE:
         TzsLimitPolicy.objects.filter(pk=request.payload.get("policy_id"), state="PROPOSED").update(
             state="REJECTED"
@@ -904,6 +923,12 @@ def _execute_two_factor_reset(request, approver):
         "Sign in with your password and set it up again.",
         request,
     )
+
+
+def _execute_child_change(request, approver):
+    from apps.children import services as child_services
+
+    child_services.apply_approved_change(request, approver)
 
 
 def _execute_tzs_change(request, approver):
@@ -1138,6 +1163,50 @@ def request_two_factor_reset(actor, *, user, identity_check, reason) -> Approval
             "user_name": user.full_name,
             "identity_check": identity_check,
             "target_is_ed": target_is_ed,
+        },
+    )
+    request.save()
+    _log(request, "CREATE", actor, "", step=0)
+    _audit(audit_events.APPROVAL_CREATED, actor, request, "")
+    _submit_locked(actor, request)
+    return request
+
+
+@transaction.atomic
+def request_child_change(actor, *, child, kind, target_status, effective_date, reason):
+    """Ask the Executive Director to admit a child, or to record an exit or reintegration.
+
+    The title carries the admission number only, never the child's name. The requester cannot
+    decide it (the generic rule); the Executive Director decides. Called by apps.children."""
+    reason = (reason or "").strip()
+    if len(reason) < 10:
+        _invalid("reason", "Say why, in at least a sentence.")
+    if ApprovalRequest.objects.filter(
+        request_type__in=(CHILD_ADMISSION, CHILD_EXIT),
+        status__in=OPEN_STATUSES,
+        payload__child_id=str(child.pk),
+    ).exists():
+        _invalid("child", "There is already an open request for this child.")
+    labels = {
+        "RESIDENTIAL": "admitted to residential care",
+        "OUTREACH": "admitted to outreach",
+        "REINTEGRATED": "reintegrated with family",
+        "EXITED": "exited",
+    }
+    request = ApprovalRequest(
+        request_type=kind,
+        title=(
+            f"{'Admit' if kind == CHILD_ADMISSION else 'Record exit for'} "
+            f"child {child.admission_number}"
+        ),
+        description=reason,
+        requester=actor,
+        payload={
+            "child_id": str(child.pk),
+            "admission_number": child.admission_number,
+            "target_status": target_status,
+            "target_status_label": labels[target_status],
+            "effective_date": effective_date.isoformat(),
         },
     )
     request.save()

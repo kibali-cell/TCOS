@@ -1,5 +1,6 @@
-/** The twelve institutional modules. Navigation entries only: none of them is
- *  built yet, and each one says so plainly instead of showing a fake screen. */
+/** The twelve institutional modules. A module without a `to` is not built yet and says so
+ *  plainly instead of showing a fake screen. Child profiles and social welfare are built
+ *  (Slice 13). */
 import {
   Baby,
   Boxes,
@@ -21,12 +22,24 @@ export interface ModuleInfo {
   name: string
   /** The backend permission module that controls whether this entry is shown. */
   permission: string
+  /** Where the entry goes once the module is built. Unbuilt modules use /modules/:slug. */
+  to?: string
 }
 
 export const MODULES: readonly ModuleInfo[] = [
   { slug: 'administration', permission: 'administration', name: 'Institutional Administration' },
-  { slug: 'social-welfare', permission: 'social_welfare', name: 'Social Welfare Management' },
-  { slug: 'child-profiles', permission: 'children', name: 'Child Profile Management' },
+  {
+    slug: 'social-welfare',
+    permission: 'social_welfare',
+    to: '/welfare',
+    name: 'Social Welfare Management',
+  },
+  {
+    slug: 'child-profiles',
+    permission: 'children',
+    to: '/children',
+    name: 'Child Profile Management',
+  },
   { slug: 'education', permission: 'education', name: 'Education Management' },
   { slug: 'medical', permission: 'medical', name: 'Medical Management' },
   { slug: 'finance', permission: 'finance', name: 'Financial Management' },

@@ -209,3 +209,10 @@ html[data-theme='tuleeni'] .nav-group + .nav-group { border-top: 0; }
 html[data-theme='tuleeni'] .auth-panel { background: #1a1512; }
 html[data-theme='tuleeni'] .approval-stat.lead .approval-number { color: var(--brand); }
 html[data-theme='tuleeni'] .eyebrow { color: var(--brand); }
+
+/* Phones: keep the status badge readable; the name is shortened but still opens My account */
+@media (max-width: 480px) {
+  .status-indicator { flex: 1 1 auto; min-width: 0; }
+  .topbar-name { max-width: 3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .status-pill { white-space: nowrap; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+}

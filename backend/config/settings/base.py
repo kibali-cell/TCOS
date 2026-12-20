@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "apps.dashboard",
     "apps.devices",
     "apps.sync",
+    "apps.children",
     # Phase Two and later apps are intentionally not created yet.
 ]
 

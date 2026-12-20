@@ -12,11 +12,13 @@ Read this file at the start of every session. It is the standing brief for this 
 
 ## 2. Current phase
 
-**PHASE ONE: Foundation and Institutional Administration.**
+**PHASE TWO, Slice 13 (Child profiles and social welfare) is built and awaiting owner review. Phase One was approved by the owner.**
+
+(Phase One: Foundation and Institutional Administration.)
 
 Phase One now also includes the **hybrid cloud and offline foundation** (Slices 8 to 11, see `docs/HYBRID_ARCHITECTURE.md` and `docs/PROMPTS.md`). Slice 0 is complete. Verification and handover is Slice 12.
 
-Do not start Phase Two work. Do not scaffold later modules beyond empty, clearly marked placeholders in the navigation. Phase Two begins only after Phase One has been tested and reviewed by the owner.
+Phase Two is under way one slice at a time (order: 14 Medical, 15 Education, 16 Finance after the Board ratifies TZS limits, then HR, Procurement/Stores, Donors, Projects, Reports). Do not start a slice until the owner approves the previous one. Do not scaffold later modules beyond empty, clearly marked placeholders in the navigation.
 
 Owner decisions already made: the interface is **English only**; a user **may hold more than one role** (effective permissions are the union, using the widest scope per module and action).
 

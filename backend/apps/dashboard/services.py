@@ -25,10 +25,10 @@ def _everything(access, module, action="VIEW") -> bool:
     return bool(granted and granted.everything)
 
 
-def _metric(key, label, live=None, references=None, note=""):
+def _metric(key, label, live=None, references=None, note="", counted=False):
     """One number with its source. ``live`` is None when it cannot be counted yet."""
     ref = (references or {}).get(key)
-    if live:  # records exist: use the count, and keep the reference figure for context
+    if live or counted:  # records exist: use the count (even 0), keep the reference for context
         return {
             "key": key,
             "label": label,
@@ -106,11 +106,35 @@ def build_dashboard(user) -> dict:
     figures = []
 
     if _everything(access, "children"):
-        # No children module yet (Phase Two), so these can only be reference figures.
+        from apps.children.models import Child
+
+        in_care = Child.objects.filter(is_archived=False, status__in=("RESIDENTIAL", "OUTREACH"))
+        residential = in_care.filter(status="RESIDENTIAL").count()
+        outreach = in_care.filter(status="OUTREACH").count()
+        note = "Counted from child records (admitted and in care)."
+        counted = (
+            Child.objects.filter(is_archived=False).exclude(status="PENDING_ADMISSION").exists()
+        )
         figures += [
-            _metric("total_children", "Total children", None, references),
-            _metric("residential_children", "Children in residential care", None, references),
-            _metric("outreach_children", "Children in outreach", None, references),
+            _metric(
+                "total_children",
+                "Total children",
+                residential + outreach,
+                references,
+                note,
+                counted,
+            ),
+            _metric(
+                "residential_children",
+                "Children in residential care",
+                residential,
+                references,
+                note,
+                counted,
+            ),
+            _metric(
+                "outreach_children", "Children in outreach", outreach, references, note, counted
+            ),
         ]
     if _everything(access, "hr"):
         employees = (

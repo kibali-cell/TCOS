@@ -12,5 +12,6 @@ urlpatterns = [
     path("api/v1/devices/", include("apps.devices.urls")),
     path("api/v1/sync/", include("apps.sync.urls")),
     path("api/v1/audit/", include("apps.audit.urls")),
+    path("api/v1/children/", include("apps.children.urls")),
     path("api/v1/", include("apps.core.urls")),
 ]

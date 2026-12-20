@@ -542,3 +542,22 @@ The owner gave these as implementation directions. They are **not** Board ratifi
 ### D-125 Backup destination and key custody (owner direction, 2026-12-03)
 
 Off-site destination: an encrypted store in Tanzania if a provider passes due diligence; otherwise a reputable regional provider with documented transfer safeguards and a contract. Requirements: encrypted before leaving the server; a **separate backup account and credentials** (never the production database login); encryption keys kept apart from backup files and from the hosting account; MFA and access logging on; restore tested regularly and the result recorded; one recovery copy that an ordinary application administrator cannot alter or delete (object-lock/write-once or a copy under a different account). Custodian 1: Executive Director (primary key custodian). Custodian 2: Board Treasurer or a formally appointed Board representative (independent recovery custodian). Neither may be the only person able to recover the system. Keys are never e-mailed, never in `.env`, never stored with backups; access to the recovery key needs **two people authorising together**. The people's names are to be supplied by the Executive Director and the Board; none are recorded here.
+
+## Phase Two, Slice 13: Child profiles and social welfare (decisions D-126 to D-129)
+
+Owner direction (2026-12-20): "use your recommendations".
+
+### D-126 Child records are online only; three field tiers
+* Child data is `CHILD_SENSITIVE`: no offline copy, nothing in browser storage, no service-worker caching (D-H1 confirmed). The `children` app declares `CHILD_SENSITIVE_POLICY`.
+* **BASIC** (`children` VIEW): name, date of birth, sex, admission number, status. **WELFARE** (`social_welfare` VIEW): background, guardians, placements, standard case notes, care plans and reviews, documents. **RESTRICTED** (`safeguarding` VIEW, held by the Safeguarding Lead, or a per-child grant named by the lead): restricted notes and concerns. A reporter sees only the concerns they raised.
+* The Executive Director gets welfare but not safeguarding by default. Medical and Education see basic details only.
+* New role **Safeguarding Lead** (owner of the restricted register). **The person appointed is not yet named**; the owner must supply it.
+
+### D-127 Viewing is audited; no names or note text in audit, logs or titles
+Opening a record writes `CHILD_VIEWED` (restricted material: `CHILD_RESTRICTED_VIEWED`). Audit metadata and approval titles carry the admission number and ids only. Case notes, concern updates and care-plan reviews are append-only at database level; corrections are new notes pointing at the original.
+
+### D-128 Admission and exit go through the Approval Centre
+Two system request types, `CHILD_ADMISSION` and `CHILD_EXIT`, routed to the Executive Director, HIGH risk (re-authentication, online only). The requester can never decide their own request. Rejection or cancellation releases the child to the previous status.
+
+### D-129 Real children's data waits
+Slice 13 is tested with fictional children only. Real records wait for the child-protection and data-protection review (including Tanzanian law), an HTTPS production image and off-site backups (D-125).

@@ -5,6 +5,8 @@ from rest_framework import serializers
 from . import limits
 from .models import (
     BOARD_REP_DESIGNATION,
+    CHILD_ADMISSION,
+    CHILD_EXIT,
     OPEN_STATUSES,
     ROLE_GRANT,
     TWO_FACTOR_RESET,
@@ -17,6 +19,8 @@ TYPE_LABELS = {
     TZS_LIMITS_CHANGE: "TZS limits change",
     BOARD_REP_DESIGNATION: "Board representative",
     TWO_FACTOR_RESET: "Two-factor reset",
+    CHILD_ADMISSION: "Child admission",
+    CHILD_EXIT: "Child exit or reintegration",
 }
 
 
@@ -111,6 +115,14 @@ def _payload(request):
             "approver_kind": "Designated Board representative"
             if data.get("target_is_ed")
             else "Executive Director",
+        }
+    if request.request_type in (CHILD_ADMISSION, CHILD_EXIT):
+        # The admission number only; the child's name is never put in the approval record.
+        return {
+            "admission_number": data.get("admission_number"),
+            "decision": data.get("target_status_label"),
+            "effective_date": data.get("effective_date"),
+            "approver_kind": "Executive Director",
         }
     if request.request_type == BOARD_REP_DESIGNATION:
         return {

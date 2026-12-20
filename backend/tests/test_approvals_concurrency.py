@@ -19,6 +19,9 @@ TABLES = {
     "approvals_approvalaction": "approval_action_no_truncate",
     "sync_change": "sync_change_no_truncate",
     "sync_event": "sync_event_no_truncate",
+    "children_casenote": "children_casenote_no_truncate",
+    "children_concernupdate": "children_concernupdate_no_truncate",
+    "children_careplanreview": "children_careplanreview_no_truncate",
 }
 
 

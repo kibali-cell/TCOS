@@ -664,3 +664,9 @@ Changes beyond colour: sign-in, password reset and forgot-password pages share a
 Results: `tsc`, `oxlint`, `prettier` clean; Vitest 160 passed; Playwright responsive suite 78 passed; Playwright offline suite 10 passed on three consecutive runs. Screenshots were checked by eye for sign-in (1280), dashboard (1280), user list and phone menu (360). Not checked by eye: the other screens (approvals, organisation, devices, roles, audit, account), tablet width, and the printed layout; their automated tests pass.
 
 Found and fixed: the offline tests' sign-in helper treated the sign-in page's own heading as proof of being signed in, so it sometimes moved on before login finished. It passed only by timing; the restyle changed the timing and exposed it. The helper now waits for the signed-in layout. This was a test fault, not a product fault.
+
+## Slice 13: Child profiles and social welfare (2026-12-20)
+
+* Backend: `pytest` 951 passed, 1 skipped (real ClamAV daemon absent). `tests/test_slice13.py`: 27 tests (tiers, negative access, append-only triggers, approvals, self-approval refusal, view auditing, no names in audit).
+* `ruff check` and `ruff format --check` clean; `makemigrations --check` clean; migrations forward, backward (children to zero, rbac 0005) and forward again on an empty database.
+* Frontend: Vitest 164 passed (3 new in `features/children`); `tsc --noEmit` and oxlint clean; Playwright 78 passed; offline 10 passed. The offline suite caught a 360px overflow from the earlier top-bar change; fixed and re-run.

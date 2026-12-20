@@ -109,3 +109,11 @@ No personal names, personal e-mails or personal accounts appear in code, configu
 | iPhone tester | **Outstanding** | ED to name the person |
 | Production blockers (ClamAV, encryption at rest, backup/restore) | **Not done** | Slice 12, mandatory before real data |
 
+
+## Phase Two, Slice 13: Child profiles and social welfare (2026-12-20)
+
+**Done and tested (automated):** child records with tiered access; guardians, placements, case notes (append-only, corrections), care plans and reviews; safeguarding concerns and per-child restricted access; admission and exit through the Approval Centre; view auditing; live counts on the dashboard; Safeguarding Lead role (13 roles, 18 modules, 144 permissions); screens Children, Child record, Social Welfare overview. Backend 951 passed/1 skipped; frontend 164 unit tests; Playwright 78 and offline 10 passed.
+
+**Done but untested:** real-phone use; visual review of the new screens at 360/768/1280 (new screens covered by unit tests, not by new Playwright specs).
+
+**Not done / open:** no offline for child data (by decision); the Safeguarding Lead appointee is not named; real children's data must wait for the data-protection review, HTTPS and off-site backups; User Guide does not yet cover Slice 13 screens; Slices 14 onward not started.
