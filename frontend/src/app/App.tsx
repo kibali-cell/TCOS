@@ -14,6 +14,8 @@ import { RequestDetailPage } from '../features/approvals/RequestDetailPage'
 import { RoleGrantPage } from '../features/approvals/RoleGrantPage'
 import { ChildDetailPage } from '../features/children/ChildDetailPage'
 import { ChildrenPage } from '../features/children/ChildrenPage'
+import { MedicalPage } from '../features/medical/MedicalPage'
+import { MedicalRecordPage } from '../features/medical/MedicalRecordPage'
 import { WelfarePage } from '../features/children/WelfarePage'
 import { DevicesPage } from '../features/devices/DevicesPage'
 import { HeldChangesPage } from '../features/devices/HeldChangesPage'
@@ -67,6 +69,10 @@ export function App() {
             <Route path="children" element={<ChildrenPage />} />
             <Route path="children/:id" element={<ChildDetailPage />} />
             <Route path="welfare" element={<WelfarePage />} />
+          </Route>
+          <Route element={<RequirePermission module="medical" action="VIEW" />}>
+            <Route path="medical" element={<MedicalPage />} />
+            <Route path="medical/:id" element={<MedicalRecordPage />} />
           </Route>
           <Route element={<RequirePermission module="devices" action="VIEW" />}>
             <Route path="administration/devices" element={<DevicesPage />} />

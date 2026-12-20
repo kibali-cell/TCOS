@@ -561,3 +561,22 @@ Two system request types, `CHILD_ADMISSION` and `CHILD_EXIT`, routed to the Exec
 
 ### D-129 Real children's data waits
 Slice 13 is tested with fictional children only. Real records wait for the child-protection and data-protection review (including Tanzanian law), an HTTPS production image and off-site backups (D-125).
+
+### D-130 Safeguarding Lead appointee (owner, 2026-12-20)
+The Safeguarding Lead is **the manager** of the Home (the post, not a named person). An Administrator assigns the `SAFEGUARDING_LEAD` role to whoever holds that post; the role is sensitive, so granting it goes through the Approval Centre. No personal name is recorded here.
+
+## Slice 14: Medical (decisions D-131 to D-134)
+
+Owner direction (2026-12-20): go ahead with Slice 14. The scope below is the developer's proposal, built on the Slice 13 rules; the owner may change it.
+
+### D-131 Medical records have their own key
+The `medical` module is the only key to a child's medical record. Welfare staff, the Executive Director (consistent with the role description "except individual medical records"), the Safeguarding Lead, Education, the Administrator and HR do not see it. Without access the API answers 404. Opening a record writes `MEDICAL_VIEWED`; audit metadata carries the admission number and ids only, never diagnoses or medicine names. Medical data is `CHILD_SENSITIVE`: online only, never on a device (D-H1). The Medical Officer reads children's basic details only (as in Slice 13), not welfare records.
+
+### D-132 What is recorded
+Health summary (blood group, allergies, long-term conditions, disabilities, notes; versioned), visits/consultations, immunisations, growth measurements, medicine courses, and medical documents (parent type `child_medical`, encrypted and virus-scanned). Visits, immunisations and measurements are append-only at database level; a mistake is fixed by a new entry that points at the old one. Medicine courses may be stopped once, with a reason, and are never deleted. A "needs attention" list shows follow-ups, vaccine doses and ending medicine courses for the next 30 days.
+
+### D-133 No dedicated field for HIV status or similar
+Deliberately not built. Such information is sensitive enough that the owner should decide, with a clinician and the data-protection review, whether and how it is recorded and who may see it. Until then clinicians should not enter it in free text.
+
+### D-134 Not built (open)
+Dispensing and stock of medicines (belongs with Stores), growth charts against WHO standards, appointment booking, and hospital referral letters as structured records.

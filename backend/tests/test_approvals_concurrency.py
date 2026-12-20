@@ -22,6 +22,9 @@ TABLES = {
     "children_casenote": "children_casenote_no_truncate",
     "children_concernupdate": "children_concernupdate_no_truncate",
     "children_careplanreview": "children_careplanreview_no_truncate",
+    "medical_consultation": "medical_consultation_no_truncate",
+    "medical_immunisation": "medical_immunisation_no_truncate",
+    "medical_measurement": "medical_measurement_no_truncate",
 }
 
 

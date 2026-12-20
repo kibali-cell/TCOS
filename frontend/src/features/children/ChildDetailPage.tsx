@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { Link, useParams } from 'react-router-dom'
 
 import { FileAttachments } from '../../components/FileAttachments'
+import { today } from './today'
 import { api } from '../../lib/api'
 import { formatDate, formatDateTime } from '../../lib/format'
 import { describeError } from '../approvals/describeError'
@@ -17,10 +18,8 @@ import {
   type Concern,
 } from './types'
 
-const today = () => new Date().toISOString().slice(0, 10)
-
 /** A small form that posts to the API and reports success or a plain error. */
-function PostForm({
+export function PostForm({
   title,
   path,
   button,
@@ -70,7 +69,7 @@ function PostForm({
   )
 }
 
-function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+export function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>

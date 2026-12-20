@@ -246,3 +246,9 @@ The Executive Director and the Board must supply the **actual names** (record th
 * **Executive Director's own two-factor reset** goes to the designated Board representative, never to the Executive Director or by default to the auditor.
 * **HR Officer** (D-121). Sees staff and employment records (the HR module). Does **not** see the system user list, roles, security settings, devices or the audit log. The upgrade removes the old user-list grant from the seeded HR role. If HR needs a person's contact details, use the existing limited people directory (name, post, department).
 * **Donors** (D-122). There is no donor role yet. The rule is already by permission: an account with only its own donor information does not need two-factor; any account that can reach sensitive financial information, administrative functions or privileged data must use it, whatever the role is called.
+
+## 22. Phase Two roles and who can see what (Slices 13 and 14)
+
+* **Safeguarding Lead** (role `SAFEGUARDING_LEAD`): the Home's manager (D-130). Assign it to the post-holder; because it is a sensitive role the assignment goes through the Approval Centre. The lead opens the restricted register and, on each child's page, names the people (by username) who may see that child's restricted notes and concerns. Without a Safeguarding Lead nobody can read concerns raised by others.
+* **Medical records** are visible only to people with the Medical Officer role (module `medical`). The Executive Director, welfare staff, the Safeguarding Lead, Education, the Administrator and HR do not see them. Grant the Medical Officer role only to clinical staff.
+* Real children's records must not be entered until the child-protection and data-protection review, HTTPS and off-site backups are in place. Use fictional children for training.

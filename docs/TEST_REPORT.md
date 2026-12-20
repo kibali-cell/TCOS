@@ -670,3 +670,9 @@ Found and fixed: the offline tests' sign-in helper treated the sign-in page's ow
 * Backend: `pytest` 951 passed, 1 skipped (real ClamAV daemon absent). `tests/test_slice13.py`: 27 tests (tiers, negative access, append-only triggers, approvals, self-approval refusal, view auditing, no names in audit).
 * `ruff check` and `ruff format --check` clean; `makemigrations --check` clean; migrations forward, backward (children to zero, rbac 0005) and forward again on an empty database.
 * Frontend: Vitest 164 passed (3 new in `features/children`); `tsc --noEmit` and oxlint clean; Playwright 78 passed; offline 10 passed. The offline suite caught a 360px overflow from the earlier top-bar change; fixed and re-run.
+
+## Slice 14: Medical (2026-12-20)
+
+* Backend: `pytest` 970 passed, 1 skipped (no real ClamAV daemon). `tests/test_slice14.py`: 19 tests (only the medical key opens a record; every other role refused; view audited without names or clinical text; versioned summary; validation; corrections; database refuses UPDATE/DELETE on clinical entries; medicine stop once; due list clears when done; document policy; child-sensitive sync policy).
+* `ruff check`, `ruff format --check` clean; `makemigrations --check` clean; migrate forward, `medical` to zero, forward again on an empty database.
+* Frontend: Vitest 167 passed (3 new); `tsc --noEmit` and oxlint clean; Playwright 78 passed; offline 10 passed. `App.test.tsx` now uses Education as the "not yet available" example because Medical is built.

@@ -117,3 +117,11 @@ No personal names, personal e-mails or personal accounts appear in code, configu
 **Done but untested:** real-phone use; visual review of the new screens at 360/768/1280 (new screens covered by unit tests, not by new Playwright specs).
 
 **Not done / open:** no offline for child data (by decision); the Safeguarding Lead appointee is not named; real children's data must wait for the data-protection review, HTTPS and off-site backups; User Guide does not yet cover Slice 13 screens; Slices 14 onward not started.
+
+## Phase Two, Slice 14: Medical (2026-12-20)
+
+**Done and tested (automated):** medical records behind their own key (`medical`); health summary, visits, immunisations, growth, medicine courses with stop, medical documents; append-only at database level; view auditing without clinical text; "needs attention in 30 days" list; screens Medical (find a child, due list) and Medical record. Backend 970 passed/1 skipped; frontend 167 unit tests; Playwright 78 and offline 10 passed; migrations forward/back/forward on an empty database.
+
+**Done but untested:** visual check of the new screens at 360/768/1280 and on a real phone; no new Playwright specs for medical; the document upload for medical files uses the Phase One component and is covered by policy tests, not by an upload test.
+
+**Not done / open:** HIV or similar status field (deliberately not built, D-133); medicine stock/dispensing; growth charts; no offline for medical data (by decision); real children's data still waits for the data-protection review, HTTPS and off-site backups; User Guide not yet updated for Slices 13 and 14; Safeguarding Lead is "the manager" (D-130) but the role is not yet assigned to anyone.

@@ -471,3 +471,7 @@ Children, education, medical, finance, projects, HR records, procurement, stores
 - `rbac_role.requires_two_factor` (boolean, default false).
 - **`core_document`**: `id` (UUID), `parent_type` ("app.Model"), `parent_id`, `original_name`, `content_type`, `size_bytes`, `sha256`, `storage_key` (unique, random 32 hex), `classification` (NORMAL / CONFIDENTIAL / CHILD_SENSITIVE), `scan_status` (NOT_SCANNED / CLEAN), `uploaded_by`, `uploaded_at`, `is_archived`, `archived_at`, `archived_by`, `version`. No sync policy: online-only. `DELETE` and `TRUNCATE` are revoked from the application database role.
 
+
+## Phase Two: children and medical tables (Slices 13 and 14)
+
+All are `CHILD_SENSITIVE` (never synchronised to a device). Slice 13 (`children_*`): child, childsequence, guardian, placement, casenote (append-only), careplan, careplanreview (append-only), safeguardingconcern, concernupdate (append-only), restrictedaccess. Slice 14 (`medical_*`): medicalprofile (one per child, versioned), consultation, immunisation, measurement (all append-only, `corrects` self-reference), medication (stop only, no delete). Triggers: `children_refuse_change()`, `medical_refuse_change()`. Documents attach through parent types `child` (welfare key) and `child_medical` (medical key).
