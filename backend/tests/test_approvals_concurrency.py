@@ -25,6 +25,8 @@ TABLES = {
     "medical_consultation": "medical_consultation_no_truncate",
     "medical_immunisation": "medical_immunisation_no_truncate",
     "medical_measurement": "medical_measurement_no_truncate",
+    "education_assessment": "education_assessment_no_truncate",
+    "education_attendance": "education_attendance_no_truncate",
 }
 
 

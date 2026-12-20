@@ -12,7 +12,7 @@ Read this file at the start of every session. It is the standing brief for this 
 
 ## 2. Current phase
 
-**PHASE TWO. Slice 13 (child profiles and social welfare) was approved; Slice 14 (Medical) is built and awaiting owner review. Phase One was approved by the owner.**
+**PHASE TWO. Slice 13 (child profiles and social welfare) was approved; Slice 14 (Medical) was approved; Slice 15 (Education) is built and awaiting owner review. Phase One was approved by the owner.**
 
 (Phase One: Foundation and Institutional Administration.)
 

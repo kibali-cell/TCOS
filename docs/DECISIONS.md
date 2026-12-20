@@ -580,3 +580,17 @@ Deliberately not built. Such information is sensitive enough that the owner shou
 
 ### D-134 Not built (open)
 Dispensing and stock of medicines (belongs with Stores), growth charts against WHO standards, appointment booking, and hospital referral letters as structured records.
+
+### D-135 Medical access policy (owner, 2026-12-20)
+Owner agreed: the Executive Director has no automatic access to individual medical records; organisational oversight does not mean unrestricted access to personal medical information. Policy: Executive Director none; Administrator none; Medical Officer access across departments when needed for medical duties; Department Heads only relevant information where explicitly authorised; other staff none unless specifically authorised. **As built (Slice 14):** the only key is the `medical` permission, held by the Medical Officer role. "Explicitly authorised" is currently done by an Administrator giving someone a role that holds `medical` through the Approval Centre (sensitive role). A per-child, per-person medical grant like the safeguarding one is **not built**; the owner should say whether Department Heads need it.
+
+## Slice 15: Education (decisions D-136 to D-138)
+
+### D-136 Education records
+Child-linked education data is `CHILD_SENSITIVE`: online only, never on a device. The Education Officer reads and writes. The Executive Director may **read** (existing role grant `education VIEW`; education progress is organisational oversight, unlike medical, see D-135) but not write. Welfare, Medical, Safeguarding Lead, Administrator, HR and Finance have no access. Without access the API answers 404. Opening a record writes `EDUCATION_VIEWED`; audit metadata carries the admission number and ids only, never scores, subjects or remarks. Report cards and certificates attach as parent type `child_education` (encrypted, virus-scanned, education key).
+
+### D-137 What is recorded
+Schools (reference list, not child data), education summary (previous schooling, learning needs, support plan, hopes; versioned), enrolments (one active school per child; ended as completed, transferred or withdrawn, never deleted; only children in care), term results per subject (score 0 to 100), and term attendance (days open and present). Results and attendance are append-only at database level; a mistake is fixed by a new entry that points at the old one, and the newest attendance entry for a term is the one shown. A "needs attention" list shows children in care aged 4 to 18 with no school, and children whose latest term attendance is under 80% (a prompt to look, not a judgement).
+
+### D-138 Not built (open)
+School fees and requirements (belongs with Finance), timetables, national exam registration, and grade scales or class rankings (the Home has not told us its grading scheme; scores and a free-text grade are stored). Welfare staff cannot see education progress; if the owner wants social workers to read it, that is a one-line role change.

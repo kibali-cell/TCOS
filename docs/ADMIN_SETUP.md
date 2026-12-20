@@ -252,3 +252,7 @@ The Executive Director and the Board must supply the **actual names** (record th
 * **Safeguarding Lead** (role `SAFEGUARDING_LEAD`): the Home's manager (D-130). Assign it to the post-holder; because it is a sensitive role the assignment goes through the Approval Centre. The lead opens the restricted register and, on each child's page, names the people (by username) who may see that child's restricted notes and concerns. Without a Safeguarding Lead nobody can read concerns raised by others.
 * **Medical records** are visible only to people with the Medical Officer role (module `medical`). The Executive Director, welfare staff, the Safeguarding Lead, Education, the Administrator and HR do not see them. Grant the Medical Officer role only to clinical staff.
 * Real children's records must not be entered until the child-protection and data-protection review, HTTPS and off-site backups are in place. Use fictional children for training.
+
+## 23. Education records (Slice 15)
+
+Education records are visible to the Education Officer (read and write) and the Executive Director (read only). Welfare staff, Medical, the Safeguarding Lead, the Administrator, HR and Finance do not see them. Add each school once under Education > Schools before enrolling children. Use fictional children for training; real records wait for the data-protection review, HTTPS and off-site backups.

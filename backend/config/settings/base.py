@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "apps.sync",
     "apps.children",
     "apps.medical",
+    "apps.education",
     # Phase Two and later apps are intentionally not created yet.
 ]
 

@@ -125,3 +125,11 @@ No personal names, personal e-mails or personal accounts appear in code, configu
 **Done but untested:** visual check of the new screens at 360/768/1280 and on a real phone; no new Playwright specs for medical; the document upload for medical files uses the Phase One component and is covered by policy tests, not by an upload test.
 
 **Not done / open:** HIV or similar status field (deliberately not built, D-133); medicine stock/dispensing; growth charts; no offline for medical data (by decision); real children's data still waits for the data-protection review, HTTPS and off-site backups; User Guide not yet updated for Slices 13 and 14; Safeguarding Lead is "the manager" (D-130) but the role is not yet assigned to anyone.
+
+## Phase Two, Slice 15: Education (2026-12-20)
+
+**Done and tested (automated):** schools list; education summary; enrolment (one active school, end as completed/transferred/withdrawn); term results and attendance (append-only at database level, corrections); view auditing without scores; "needs attention" list; education documents policy; screens Education (find a child, attention list, schools) and Education record. Backend 989 passed/1 skipped; frontend 170 unit tests; Playwright 78 and offline 10 passed; migrations forward/back/forward on an empty database.
+
+**Done but untested:** visual check of the new screens at 360/768/1280 and on a real phone; no new Playwright specs; the real document upload for education files (policy tested only).
+
+**Not done / open:** fees and school requirements (Finance); grading scheme and class rankings (needs the Home's scheme); per-child medical grants for Department Heads (D-135); no offline for education data (by decision); real children's data still waits for the data-protection review, HTTPS and off-site backups; User Guide not yet updated for Slices 13 to 15; Safeguarding Lead (the manager) not yet assigned in the system.

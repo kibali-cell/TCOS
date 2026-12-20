@@ -676,3 +676,9 @@ Found and fixed: the offline tests' sign-in helper treated the sign-in page's ow
 * Backend: `pytest` 970 passed, 1 skipped (no real ClamAV daemon). `tests/test_slice14.py`: 19 tests (only the medical key opens a record; every other role refused; view audited without names or clinical text; versioned summary; validation; corrections; database refuses UPDATE/DELETE on clinical entries; medicine stop once; due list clears when done; document policy; child-sensitive sync policy).
 * `ruff check`, `ruff format --check` clean; `makemigrations --check` clean; migrate forward, `medical` to zero, forward again on an empty database.
 * Frontend: Vitest 167 passed (3 new); `tsc --noEmit` and oxlint clean; Playwright 78 passed; offline 10 passed. `App.test.tsx` now uses Education as the "not yet available" example because Medical is built.
+
+## Slice 15: Education (2026-12-20)
+
+* Backend: `pytest` 989 passed, 1 skipped (no real ClamAV daemon). `tests/test_slice15.py`: 19 tests (education key; Executive Director read-only; welfare, medical, safeguarding, admin, HR, finance refused; view audited without names; enrolment rules; ending and moving school; unique school names; score, term and attendance validation; newest attendance wins; database refuses UPDATE/DELETE on results and attendance and DELETE on enrolments; versioned summary; attention list; document policy; sync policies).
+* `ruff check`, `ruff format --check` clean; `makemigrations --check` clean; migrate forward, `education` to zero, forward again on an empty database.
+* Frontend: Vitest 170 passed (3 new); `tsc --noEmit` and oxlint clean; Playwright 78 passed; offline 10 passed. `App.test.tsx` now uses Financial Management as the "not yet available" example.

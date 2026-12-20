@@ -475,3 +475,5 @@ Children, education, medical, finance, projects, HR records, procurement, stores
 ## Phase Two: children and medical tables (Slices 13 and 14)
 
 All are `CHILD_SENSITIVE` (never synchronised to a device). Slice 13 (`children_*`): child, childsequence, guardian, placement, casenote (append-only), careplan, careplanreview (append-only), safeguardingconcern, concernupdate (append-only), restrictedaccess. Slice 14 (`medical_*`): medicalprofile (one per child, versioned), consultation, immunisation, measurement (all append-only, `corrects` self-reference), medication (stop only, no delete). Triggers: `children_refuse_change()`, `medical_refuse_change()`. Documents attach through parent types `child` (welfare key) and `child_medical` (medical key).
+
+Slice 15 (`education_*`): school (reference, online-only), educationprofile (one per child, versioned), enrolment (partial unique index: one ACTIVE per child; no delete), assessment and attendance (append-only; check constraints on score 0-100, term 1-3, present <= open; `corrects` self-reference). Trigger function `education_refuse_change()`. Documents attach through parent type `child_education`.
