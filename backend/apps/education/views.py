@@ -2,16 +2,17 @@
 Reading a record is audited (D-136)."""
 
 from rest_framework import status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.audit import events
 from apps.audit.service import record as audit
-from apps.rbac.permissions import RBACPermission
+from apps.rbac.permissions import RBACPermission, can
 
 from . import serializers as s
 from . import services
-from .models import School
+from .models import AssessmentType, GradeScale, School
 
 
 class _View(APIView):
@@ -98,3 +99,36 @@ class AttentionView(_View):
                 ]
             }
         )
+
+
+class GradeScaleView(_View):
+    """The active scale and every earlier version (history is kept). A new version is made
+    by posting the complete band list."""
+
+    def get(self, request):
+        scales = GradeScale.objects.prefetch_related("bands")
+        return Response({"results": [s.grade_scale(g) for g in scales]})
+
+    def post(self, request):
+        # Changing the scale is a policy act, so it needs the EDIT right, not just CREATE.
+        if not can(request.user, "education", "EDIT"):
+            raise PermissionDenied()
+        data = s.GradeScaleInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        v = data.validated_data
+        scale = services.create_grade_scale(
+            request.user, name=v["name"], reason=v.get("reason", ""), bands=v["bands"]
+        )
+        return Response(s.grade_scale(scale), status=status.HTTP_201_CREATED)
+
+
+class AssessmentTypeView(_View):
+    def get(self, request):
+        kinds = AssessmentType.objects.filter(is_active=True)
+        return Response({"results": [s.assessment_type(t) for t in kinds]})
+
+    def post(self, request):
+        data = s.AssessmentTypeInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        kind = services.add_assessment_type(request.user, data.validated_data["name"])
+        return Response(s.assessment_type(kind), status=status.HTTP_201_CREATED)

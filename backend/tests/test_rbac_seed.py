@@ -59,6 +59,7 @@ DEFAULT_MATRIX = {
     "SOCIAL_WELFARE_OFFICER": {
         "social_welfare": "VIEW:ALL CREATE:ALL EDIT:ALL",
         "children": "VIEW:ALL CREATE:ALL EDIT:ALL",
+        "education": "VIEW:ALL",
         "safeguarding": "CREATE:ALL",
         "approvals": "CREATE:OWN VIEW:ASSIGNED APPROVE:ASSIGNED REJECT:ASSIGNED",
     },

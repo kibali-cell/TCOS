@@ -42,11 +42,33 @@ class AssessmentInput(serializers.Serializer):
     enrolment = serializers.UUIDField()
     year = serializers.IntegerField()
     term = serializers.IntegerField(min_value=1, max_value=3)
+    assessment_type = serializers.UUIDField()
     subject = serializers.CharField(max_length=80)
-    score = serializers.DecimalField(max_digits=5, decimal_places=1, min_value=0, max_value=100)
-    grade = serializers.CharField(max_length=10, required=False, allow_blank=True)
+    score = serializers.DecimalField(max_digits=6, decimal_places=1, min_value=0)
+    max_score = serializers.DecimalField(
+        max_digits=6, decimal_places=1, min_value=1, max_value=1000, required=False
+    )
+    # No "grade" here: the server works it out from the active scale.
     remarks = serializers.CharField(max_length=500, required=False, allow_blank=True)
     corrects = serializers.UUIDField(required=False, allow_null=True)
+
+
+class BandInput(serializers.Serializer):
+    grade = serializers.CharField(max_length=20)
+    min_percent = serializers.DecimalField(
+        max_digits=5, decimal_places=1, min_value=0, max_value=100
+    )
+    meaning = serializers.CharField(max_length=80, required=False, allow_blank=True)
+
+
+class GradeScaleInput(serializers.Serializer):
+    name = serializers.CharField(max_length=80)
+    reason = serializers.CharField(max_length=300, required=False, allow_blank=True)
+    bands = BandInput(many=True)
+
+
+class AssessmentTypeInput(serializers.Serializer):
+    name = serializers.CharField(max_length=60)
 
 
 class AttendanceInput(serializers.Serializer):
@@ -98,8 +120,12 @@ def assessment(a) -> dict:
         "year": a.year,
         "term": a.term,
         "subject": a.subject,
+        "assessment_type": a.assessment_type.name if a.assessment_type_id else None,
         "score": str(a.score),
+        "max_score": str(a.max_score),
+        "percent": round(float(a.score) * 100 / float(a.max_score), 1),
         "grade": a.grade,
+        "grade_scale": str(a.grade_scale) if a.grade_scale_id else None,
         "remarks": a.remarks,
         "corrects": str(a.corrects_id) if a.corrects_id else None,
         "author": _name(a.author),
@@ -133,3 +159,22 @@ def record(child, user) -> dict:
         ],
         "can_attach_files": store.PARENTS["child_education"].can_attach(user, child.pk),
     }
+
+
+def grade_scale(g) -> dict:
+    return {
+        "id": str(g.pk),
+        "name": g.name,
+        "version_number": g.version_number,
+        "is_active": g.is_active,
+        "reason": g.reason,
+        "created_at": g.created_at.isoformat(),
+        "bands": [
+            {"grade": b.grade, "min_percent": str(b.min_percent), "meaning": b.meaning}
+            for b in g.bands.all()
+        ],
+    }
+
+
+def assessment_type(t) -> dict:
+    return {"id": str(t.pk), "name": t.name}

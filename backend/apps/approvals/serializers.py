@@ -7,6 +7,7 @@ from .models import (
     BOARD_REP_DESIGNATION,
     CHILD_ADMISSION,
     CHILD_EXIT,
+    FINANCE_PAYMENT,
     OPEN_STATUSES,
     ROLE_GRANT,
     TWO_FACTOR_RESET,
@@ -21,6 +22,7 @@ TYPE_LABELS = {
     TWO_FACTOR_RESET: "Two-factor reset",
     CHILD_ADMISSION: "Child admission",
     CHILD_EXIT: "Child exit or reintegration",
+    FINANCE_PAYMENT: "Payment, transfer or reversal",
 }
 
 
@@ -123,6 +125,17 @@ def _payload(request):
             "decision": data.get("target_status_label"),
             "effective_date": data.get("effective_date"),
             "approver_kind": "Executive Director",
+        }
+    if request.request_type == FINANCE_PAYMENT:
+        return {
+            "what": data.get("what"),
+            "from_account": data.get("account_name"),
+            "to_account": data.get("to_account_name"),
+            "category": data.get("category_name"),
+            "payee": data.get("payee"),
+            "reference": data.get("reference"),
+            "entry_date": data.get("entry_date"),
+            "reverses": data.get("reverses_number"),
         }
     if request.request_type == BOARD_REP_DESIGNATION:
         return {

@@ -6,6 +6,7 @@ import { describeError } from '../approvals/describeError'
 import { useCan } from '../auth/usePermissions'
 import { Field, PostForm } from '../children/ChildDetailPage'
 import type { ChildBasic } from '../children/types'
+import { GradingSection } from './GradingSection'
 import { ATTENTION_LABEL, LEVELS, type AttentionItem, type School } from './types'
 
 export function EducationPage() {
@@ -156,6 +157,7 @@ export function EducationPage() {
           </PostForm>
         )}
       </section>
+      <GradingSection />
     </>
   )
 }

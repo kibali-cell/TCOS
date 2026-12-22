@@ -65,6 +65,8 @@ describe('education', () => {
     mockApi({
       'GET /auth/me/': meAs(EDU),
       'GET /education/schools/': { body: { results: [] } },
+      'GET /education/grade-scales/': { body: { results: [] } },
+      'GET /education/assessment-types/': { body: { results: [] } },
       'GET /education/attention/': {
         body: {
           results: [
@@ -88,17 +90,22 @@ describe('education', () => {
     const { calls } = mockApi({
       'GET /auth/me/': meAs(EDU),
       'GET /education/schools/': { body: { results: [] } },
+      'GET /education/assessment-types/': {
+        body: { results: [{ id: 't1', name: 'Examination' }] },
+      },
       [`GET /education/children/${CHILD.id}/`]: { body: RECORD },
       [`POST /education/children/${CHILD.id}/assessments/`]: { status: 201, body: {} },
     })
     renderAt(`/education/${CHILD.id}`)
     await userEvent.type(await screen.findByLabelText('Subject'), 'Maths')
-    await userEvent.type(screen.getByLabelText('Score (0 to 100)'), '72.5')
+    await userEvent.type(screen.getByLabelText('Score'), '72.5')
     await userEvent.click(screen.getByRole('button', { name: 'Save result' }))
     await vi.waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true))
     expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({
       subject: 'Maths',
       score: '72.5',
+      max_score: '100',
+      assessment_type: 't1',
       term: 1,
       enrolment: ENROLMENT.id,
     })
@@ -108,10 +115,52 @@ describe('education', () => {
     mockApi({
       'GET /auth/me/': meAs(EDU),
       'GET /education/schools/': { body: { results: [] } },
+      'GET /education/assessment-types/': { body: { results: [] } },
       [`GET /education/children/${CHILD.id}/`]: apiError(404, 'not_found', 'Not found.'),
     })
     renderAt(`/education/${CHILD.id}`)
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.queryByText('Education summary')).not.toBeInTheDocument()
+  })
+
+  it('shows the active grading scale and keeps earlier versions visible', async () => {
+    mockApi({
+      'GET /auth/me/': meAs({ education: { VIEW: 'ALL' } }),
+      'GET /education/schools/': { body: { results: [] } },
+      'GET /education/attention/': { body: { results: [] } },
+      'GET /education/assessment-types/': { body: { results: [{ id: 't1', name: 'Test' }] } },
+      'GET /education/grade-scales/': {
+        body: {
+          results: [
+            {
+              id: 'g2',
+              name: 'Home scale',
+              version_number: 2,
+              is_active: true,
+              reason: 'Changed',
+              created_at: '2026-12-01T00:00:00Z',
+              bands: [
+                { grade: 'Pass', min_percent: '50.0', meaning: '' },
+                { grade: 'Fail', min_percent: '0.0', meaning: '' },
+              ],
+            },
+            {
+              id: 'g1',
+              name: 'Home scale',
+              version_number: 1,
+              is_active: false,
+              reason: '',
+              created_at: '2026-01-01T00:00:00Z',
+              bands: [{ grade: 'A', min_percent: '0.0', meaning: '' }],
+            },
+          ],
+        },
+      },
+    })
+    renderAt('/education')
+    expect(await screen.findByText(/version 2/)).toBeInTheDocument()
+    expect(screen.getByText('Earlier scales (1)')).toBeInTheDocument()
+    // A read-only viewer gets no button to change the scale.
+    expect(screen.queryByRole('button', { name: /grading scale/ })).not.toBeInTheDocument()
   })
 })

@@ -8,7 +8,7 @@ import { describeError } from '../approvals/describeError'
 import { useCan } from '../auth/usePermissions'
 import { Field, PostForm } from '../children/ChildDetailPage'
 import { today } from '../children/today'
-import type { EducationRecord, School } from './types'
+import type { AssessmentType, EducationRecord, School } from './types'
 
 const YEAR = new Date().getFullYear()
 
@@ -74,6 +74,7 @@ export function EducationRecordPage() {
   const can = useCan()
   const [record, setRecord] = useState<EducationRecord | null>(null)
   const [schools, setSchools] = useState<School[]>([])
+  const [kinds, setKinds] = useState<AssessmentType[]>([])
   const [error, setError] = useState<string | null>(null)
   const [ending, setEnding] = useState<string | null>(null)
   const load = useCallback(() => {
@@ -89,6 +90,9 @@ export function EducationRecordPage() {
     api<{ results: School[] }>('/education/schools/')
       .then((r) => setSchools(r.results))
       .catch(() => setSchools([]))
+    api<{ results: AssessmentType[] }>('/education/assessment-types/')
+      .then((r) => setKinds(r.results))
+      .catch(() => setKinds([]))
   }, [])
 
   if (error)
@@ -287,8 +291,9 @@ export function EducationRecordPage() {
               <tr>
                 <th>Year and term</th>
                 <th>Subject</th>
+                <th>Type</th>
                 <th>Score</th>
-                <th>Remarks</th>
+                <th>Teacher remarks</th>
               </tr>
             </thead>
             <tbody>
@@ -298,12 +303,14 @@ export function EducationRecordPage() {
                     {a.year}, term {a.term}
                   </td>
                   <td data-label="Subject">{a.subject}</td>
+                  <td data-label="Type">{a.assessment_type ?? ''}</td>
                   <td data-label="Score">
-                    {a.score}
-                    {a.grade ? ` (${a.grade})` : ''}
+                    {a.score}/{a.max_score}
+                    {a.grade ? ` · grade ${a.grade}` : ''}
+                    {a.grade_scale ? ` (${a.grade_scale})` : ''}
                     {a.corrects ? ' · correction' : ''}
                   </td>
-                  <td data-label="Remarks">{a.remarks}</td>
+                  <td data-label="Teacher remarks">{a.remarks}</td>
                 </tr>
               ))}
             </tbody>
@@ -318,9 +325,10 @@ export function EducationRecordPage() {
               enrolment: record.enrolments[0].id,
               year: String(YEAR),
               term: '1',
+              assessment_type: kinds[0]?.id ?? '',
               subject: '',
               score: '',
-              grade: '',
+              max_score: '100',
               remarks: '',
             }}
             build={(v) => ({ ...v, year: Number(v.year), term: Number(v.term) })}
@@ -351,6 +359,20 @@ export function EducationRecordPage() {
                     {termOptions}
                   </select>
                 </Field>
+                <Field id="a-type" label="Assessment type">
+                  <select
+                    id="a-type"
+                    value={v.assessment_type}
+                    onChange={(x) => set('assessment_type', x.target.value)}
+                    required
+                  >
+                    {kinds.map((k) => (
+                      <option key={k.id} value={k.id}>
+                        {k.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
                 <Field id="a-subject" label="Subject">
                   <input
                     id="a-subject"
@@ -359,7 +381,7 @@ export function EducationRecordPage() {
                     required
                   />
                 </Field>
-                <Field id="a-score" label="Score (0 to 100)">
+                <Field id="a-score" label="Score">
                   <input
                     id="a-score"
                     inputMode="decimal"
@@ -368,14 +390,16 @@ export function EducationRecordPage() {
                     required
                   />
                 </Field>
-                <Field id="a-grade" label="Grade (optional)">
+                <Field id="a-max" label="Out of">
                   <input
-                    id="a-grade"
-                    value={v.grade}
-                    onChange={(x) => set('grade', x.target.value)}
+                    id="a-max"
+                    inputMode="decimal"
+                    value={v.max_score}
+                    onChange={(x) => set('max_score', x.target.value)}
+                    required
                   />
                 </Field>
-                <Field id="a-remarks" label="Remarks (optional)">
+                <Field id="a-remarks" label="Teacher remarks (optional)">
                   <input
                     id="a-remarks"
                     value={v.remarks}

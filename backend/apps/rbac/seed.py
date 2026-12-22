@@ -109,6 +109,7 @@ _GRANTS = {
     "SOCIAL_WELFARE_OFFICER": [
         ("social_welfare", "VIEW CREATE EDIT", "ALL"),
         ("children", "VIEW CREATE EDIT", "ALL"),
+        ("education", "VIEW", "ALL"),  # D-139: read-only view of education progress
         ("safeguarding", "CREATE", "ALL"),  # may raise a concern; cannot read others'
     ],
     "EDUCATION_OFFICER": [

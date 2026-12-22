@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 
 import { api } from '../../lib/api'
-import { formatDateTime } from '../../lib/format'
+import { formatDateTime, formatTzs } from '../../lib/format'
 import { SystemStatus } from '../status/SystemStatus'
 import { describeError } from '../approvals/describeError'
 import type { ActivityRow, DashboardData, Figure } from './types'
@@ -131,7 +131,19 @@ export function DashboardPage() {
           {data.finance && (
             <section className="card" aria-label="Financial summary">
               <h2>Financial summary</h2>
+              {data.finance.figures.length > 0 && (
+                <ul className="plain-list">
+                  {data.finance.figures.map((f) => (
+                    <li key={f.key}>
+                      <strong>{formatTzs(f.value)}</strong> · {f.label}
+                    </li>
+                  ))}
+                </ul>
+              )}
               <p className="muted">{data.finance.note}</p>
+              <Link to="/finance" className="no-print">
+                Open Finance
+              </Link>
             </section>
           )}
           <section className="card" aria-label="Notifications">

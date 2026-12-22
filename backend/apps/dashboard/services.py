@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+from django.utils import timezone
+
 from apps.approvals import services as approval_services
 from apps.approvals.models import OPEN_STATUSES, ApprovalRequest, Notification
 from apps.audit.models import AuditEvent
@@ -172,10 +174,41 @@ def build_dashboard(user) -> dict:
 
     finance = None
     if _everything(access, "finance"):
-        finance = {
-            "figures": [],
-            "note": "No financial records have been entered yet, so there is nothing to total.",
-        }
+        from apps.finance import services as finance_services
+        from apps.finance.models import Account
+
+        accounts = list(Account.objects.filter(is_active=True))
+        if not accounts:
+            finance = {
+                "figures": [],
+                "note": "No financial records have been entered yet, so there is nothing to total.",
+            }
+        else:
+            today = timezone.localdate()
+            month = finance_services.summary(today.replace(day=1), today)
+            finance = {
+                "figures": [
+                    {
+                        "key": "money_held",
+                        "label": "Money held in open accounts (TZS)",
+                        "value": sum(finance_services.balance(a) for a in accounts),
+                    },
+                    {
+                        "key": "month_income",
+                        "label": "Income this month (TZS)",
+                        "value": month["income_tzs"],
+                    },
+                    {
+                        "key": "month_expense",
+                        "label": "Spending this month (TZS)",
+                        "value": month["expense_tzs"],
+                    },
+                ],
+                "note": (
+                    "Live totals from the ledger. Opening balances are as entered "
+                    "and not yet reconciled."
+                ),
+            }
 
     return {
         "figures": figures,

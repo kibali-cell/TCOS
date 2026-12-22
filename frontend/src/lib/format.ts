@@ -25,3 +25,9 @@ export function formatDate(value: string | null | undefined): string {
   if (Number.isNaN(date.getTime())) return '—'
   return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: TIME_ZONE }).format(date)
 }
+
+/** Whole Tanzanian shillings, e.g. "TZS 1,250,000". */
+export function formatTzs(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '—'
+  return `TZS ${new Intl.NumberFormat('en-GB').format(value)}`
+}

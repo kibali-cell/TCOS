@@ -21,6 +21,9 @@ BOARD_REP_DESIGNATION = "BOARD_REP_DESIGNATION"
 TWO_FACTOR_RESET = "TWO_FACTOR_RESET"
 CHILD_ADMISSION = "CHILD_ADMISSION"  # Slice 13: the Executive Director decides
 CHILD_EXIT = "CHILD_EXIT"
+# Slice 16: a payment, transfer or reversal. Not a "system" type: its risk comes from the TZS
+# policy (like GENERAL) and its route from the Finance department's approval chain.
+FINANCE_PAYMENT = "FINANCE_PAYMENT"
 SYSTEM_TYPES = (
     ROLE_GRANT,
     TZS_LIMITS_CHANGE,

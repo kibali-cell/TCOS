@@ -36,6 +36,7 @@ from .models import (
     BOARD_REP_DESIGNATION,
     CHILD_ADMISSION,
     CHILD_EXIT,
+    FINANCE_PAYMENT,
     GENERAL,
     OPEN_STATUSES,
     ROLE_GRANT,
@@ -520,7 +521,7 @@ def _submit_locked(actor, request, *, via_sync=False):
     from_status = request.status
     request.request_number = next_request_number()
     policy = limits.active_policy()
-    if request.request_type == GENERAL:
+    if request.request_type in (GENERAL, FINANCE_PAYMENT):
         request.risk_level = limits.risk_for(
             request.amount_tzs, request.payload.get("kind", ""), policy
         )
@@ -844,6 +845,10 @@ def _run_executor(request, approver):
         _execute_two_factor_reset(request, approver)
     elif request.request_type in (CHILD_ADMISSION, CHILD_EXIT):
         _execute_child_change(request, approver)
+    elif request.request_type == FINANCE_PAYMENT:
+        from apps.finance import services as finance_services
+
+        finance_services.post_approved(request, approver)
 
 
 def _run_closed(request, actor):
@@ -1208,6 +1213,29 @@ def request_child_change(actor, *, child, kind, target_status, effective_date, r
             "target_status_label": labels[target_status],
             "effective_date": effective_date.isoformat(),
         },
+    )
+    request.save()
+    _log(request, "CREATE", actor, "", step=0)
+    _audit(audit_events.APPROVAL_CREATED, actor, request, "")
+    _submit_locked(actor, request)
+    return request
+
+
+@transaction.atomic
+def request_finance_payment(actor, *, title, description, amount_tzs, kind, payload):
+    """Raise and submit a payment, transfer or reversal for approval. Called by apps.finance,
+    which has already validated the content. The route comes from the requester's department
+    chain (Finance), falling back to the Executive Director; the risk tier comes from the
+    TZS policy exactly as for a general request (so nothing is LOW until the Board has
+    ratified the limits)."""
+    request = ApprovalRequest(
+        request_type=FINANCE_PAYMENT,
+        title=title[:200],
+        description=description,
+        requester=actor,
+        department_id=actor.department_id,
+        amount_tzs=amount_tzs,
+        payload={**payload, "kind": kind},
     )
     request.save()
     _log(request, "CREATE", actor, "", step=0)

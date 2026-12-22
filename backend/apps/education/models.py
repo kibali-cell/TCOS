@@ -43,6 +43,72 @@ class School(models.Model):
         return self.name
 
 
+class AssessmentType(models.Model):
+    """Kinds of assessment the Home records (examination, test, assignment...). Configurable."""
+
+    SYNC_POLICY = ONLINE_ONLY
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=60, unique=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class GradeScale(models.Model):
+    """The Home's grading scale. Never edited once created: a change is a new version, which
+    becomes the active one. Old versions stay so every grade can be traced to the scale that
+    produced it (D-140). At most one scale is active."""
+
+    SYNC_POLICY = ONLINE_ONLY
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=80)
+    version_number = models.PositiveIntegerField(unique=True)
+    is_active = models.BooleanField(default=False)
+    reason = models.CharField(max_length=300, blank=True)
+    created_by = models.ForeignKey(User, null=True, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-version_number"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["is_active"], condition=Q(is_active=True), name="one_active_grade_scale"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.name} v{self.version_number}"
+
+
+class GradeBand(models.Model):
+    """A grade starts at ``min_percent`` and lasts until the next band's start. The first band
+    must start at 0, so there are no gaps or overlaps by construction."""
+
+    SYNC_POLICY = ONLINE_ONLY
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    scale = models.ForeignKey(GradeScale, on_delete=models.PROTECT, related_name="bands")
+    grade = models.CharField(max_length=20)
+    min_percent = models.DecimalField(max_digits=5, decimal_places=1)
+    meaning = models.CharField(max_length=80, blank=True)
+
+    class Meta:
+        ordering = ["-min_percent"]
+        constraints = [
+            models.UniqueConstraint(fields=["scale", "min_percent"], name="band_start_unique"),
+            models.UniqueConstraint(fields=["scale", "grade"], name="band_grade_unique"),
+            models.CheckConstraint(
+                name="band_start_0_to_100", condition=Q(min_percent__gte=0, min_percent__lte=100)
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.grade} from {self.min_percent}"
+
+
 class EducationProfile(models.Model):
     """Standing education facts and support needs. One per child; versioned."""
 
@@ -106,9 +172,18 @@ class Assessment(models.Model):
     enrolment = models.ForeignKey(Enrolment, on_delete=models.PROTECT, related_name="assessments")
     year = models.PositiveSmallIntegerField()
     term = models.PositiveSmallIntegerField()
+    assessment_type = models.ForeignKey(
+        AssessmentType, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
     subject = models.CharField(max_length=80)
-    score = models.DecimalField(max_digits=5, decimal_places=1)
-    grade = models.CharField(max_length=10, blank=True)
+    score = models.DecimalField(max_digits=6, decimal_places=1)
+    max_score = models.DecimalField(max_digits=6, decimal_places=1, default=100)
+    # The grade is worked out by the server from the scale that was active when the result was
+    # recorded, and stored with it (with the scale used), so it never changes later (D-140).
+    grade = models.CharField(max_length=20, blank=True)
+    grade_scale = models.ForeignKey(
+        GradeScale, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
     remarks = models.CharField(max_length=500, blank=True)
     corrects = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT)
     author = models.ForeignKey(User, null=True, on_delete=models.PROTECT, related_name="+")
@@ -118,8 +193,11 @@ class Assessment(models.Model):
         ordering = ["-year", "-term", "subject", "-created_at"]
         constraints = [
             models.CheckConstraint(
-                name="assessment_score_0_100",
-                condition=Q(score__gte=0) & Q(score__lte=100),
+                name="assessment_score_within_max",
+                condition=Q(score__gte=0) & Q(score__lte=models.F("max_score")),
+            ),
+            models.CheckConstraint(
+                name="assessment_max_1_to_1000", condition=Q(max_score__gte=1, max_score__lte=1000)
             ),
             models.CheckConstraint(
                 name="assessment_term_1_to_3", condition=Q(term__gte=1, term__lte=3)

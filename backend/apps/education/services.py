@@ -2,6 +2,7 @@
 Audit metadata carries the admission number and ids only, never scores or remarks (rule 7)."""
 
 from datetime import date, timedelta  # noqa: F401
+from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import Q
@@ -14,7 +15,16 @@ from apps.audit.service import record as audit
 from apps.children.models import Child
 from apps.rbac.permissions import can
 
-from .models import Assessment, Attendance, EducationProfile, Enrolment, School
+from .models import (
+    Assessment,
+    AssessmentType,
+    Attendance,
+    EducationProfile,
+    Enrolment,
+    GradeBand,
+    GradeScale,
+    School,
+)
 
 OBJECT = "children.Child"
 LOW_ATTENDANCE = 80  # percent; a prompt to look, not a judgement
@@ -185,26 +195,118 @@ def end_enrolment(actor, enrolment_id, *, status, ended_on, reason) -> Enrolment
     return entry
 
 
+def active_scale():
+    return GradeScale.objects.filter(is_active=True).first()
+
+
+def grade_for(scale, percent):
+    """The grade whose band starts at or below this percentage (highest such start)."""
+    if scale is None:
+        return ""
+    band = scale.bands.filter(min_percent__lte=percent).order_by("-min_percent").first()
+    return band.grade if band else ""
+
+
 @transaction.atomic
 def add_assessment(actor, child_id, data) -> Assessment:
     _need(actor, "CREATE")
     child = get_child(actor, child_id)
     enrolment = _enrolment(child, data["enrolment"])
     _year(data["year"])
+    kind = AssessmentType.objects.filter(pk=data["assessment_type"], is_active=True).first()
+    if kind is None:
+        _invalid("assessment_type", "Choose a type from the list.")
+    score = Decimal(data["score"])
+    maximum = Decimal(data.get("max_score") if data.get("max_score") is not None else 100)
+    if not (1 <= maximum <= 1000):
+        _invalid("max_score", "The maximum score must be between 1 and 1000.")
+    if not (0 <= score <= maximum):
+        _invalid("score", "The score must be between 0 and the maximum score.")
+    scale = active_scale()
+    percent = score * 100 / maximum
     entry = Assessment.objects.create(
         child=child,
         enrolment=enrolment,
         year=data["year"],
         term=data["term"],
+        assessment_type=kind,
         subject=_clean(data["subject"], "subject", maximum=80),
-        score=data["score"],
-        grade=_clean(data.get("grade"), "grade", maximum=10, required=False),
+        score=score,
+        max_score=maximum,
+        grade=grade_for(scale, percent),  # worked out here; the client cannot dictate it
+        grade_scale=scale,
         remarks=_clean(data.get("remarks"), "remarks", maximum=500, required=False),
         corrects=_corrected(Assessment, child, data.get("corrects")),
         author=actor,
     )
     _log(events.EDUCATION_RECORD_ADDED, actor, child, record="assessment", record_id=str(entry.pk))
     return entry
+
+
+# --- Grading scales and assessment types (configuration, D-140) -------------------------------
+
+
+@transaction.atomic
+def create_grade_scale(actor, *, name, reason, bands) -> GradeScale:
+    """A new version of the scale, made active. Old versions and every grade already given
+    stay exactly as they were."""
+    _need(actor, "EDIT")
+    name = _clean(name, "name", maximum=80)
+    if not (2 <= len(bands) <= 15):
+        _invalid("bands", "A scale needs between 2 and 15 grades.")
+    cleaned = []
+    for band in bands:
+        grade = _clean(band["grade"], "bands", maximum=20)
+        cleaned.append((grade, Decimal(band["min_percent"]), (band.get("meaning") or "").strip()))
+    if len({g.lower() for g, _, _ in cleaned}) != len(cleaned):
+        _invalid("bands", "Each grade name can be used once.")
+    starts = sorted(p for _, p, _ in cleaned)
+    if len(set(starts)) != len(starts):
+        _invalid("bands", "Two grades cannot start at the same percentage.")
+    if starts[0] != 0:
+        _invalid("bands", "The lowest grade must start at 0%, so every score gets a grade.")
+    if starts[-1] > 100:
+        _invalid("bands", "A grade cannot start above 100%.")
+    last = GradeScale.objects.select_for_update().order_by("-version_number").first()
+    GradeScale.objects.filter(is_active=True).update(is_active=False)
+    scale = GradeScale.objects.create(
+        name=name,
+        version_number=(last.version_number + 1) if last else 1,
+        is_active=True,
+        reason=_clean(reason, "reason", maximum=300, required=last is not None),
+        created_by=actor,
+    )
+    for grade, start, meaning in cleaned:
+        GradeBand.objects.create(scale=scale, grade=grade, min_percent=start, meaning=meaning)
+    audit(
+        events.EDUCATION_GRADE_SCALE_CHANGED,
+        actor=actor,
+        object_type="education.GradeScale",
+        object_id=scale.pk,
+        metadata={
+            "version": scale.version_number,
+            "replaced": str(last.pk) if last else None,
+            "grades": len(cleaned),
+        },
+    )
+    return scale
+
+
+@transaction.atomic
+def add_assessment_type(actor, name) -> AssessmentType:
+    _need(actor, "CREATE")
+    name = _clean(name, "name", maximum=60)
+    if AssessmentType.objects.filter(name__iexact=name).exists():
+        _invalid("name", "This type already exists.")
+    kind = AssessmentType.objects.create(name=name)
+    audit(
+        events.EDUCATION_ASSESSMENT_TYPE_CHANGED,
+        actor=actor,
+        object_type="education.AssessmentType",
+        object_id=kind.pk,
+        metadata={"action": "created"},
+    )
+    return kind
 
 
 @transaction.atomic

@@ -256,3 +256,16 @@ The Executive Director and the Board must supply the **actual names** (record th
 ## 23. Education records (Slice 15)
 
 Education records are visible to the Education Officer (read and write) and the Executive Director (read only). Welfare staff, Medical, the Safeguarding Lead, the Administrator, HR and Finance do not see them. Add each school once under Education > Schools before enrolling children. Use fictional children for training; real records wait for the data-protection review, HTTPS and off-site backups.
+
+## 24. Grading scale and assessment types (Education)
+
+The Education Officer sets the Home's grading scale under Education > Grading: each grade and the percentage it starts at (the lowest must start at 0). Changing the scale makes a new version; grades already given keep the scale they were given under. Until a scale is set, results are saved with a score only. Social welfare staff can read education progress but not change it.
+
+## 25. Finance (Slice 16)
+
+1. Make sure the Finance department has its approval chain (Administration > Organisation) or payments will go to the Executive Director.
+2. The Finance Officer adds each account (cash box, bank, mobile money) with its opening balance and date. Opening balances are not reconciled by the system; check them against statements.
+3. Check the starting categories and add or adjust them.
+4. Until the Board or Executive Director ratifies the TZS limits (Approval Centre > Limits), every payment is treated as high risk and the approver must re-enter their password. This is intended.
+5. The Finance Officer, Executive Director and Board Member can read finance; only the Finance Officer records and requests. Exports are logged.
+6. Use fictional figures for training; real financial data should wait for HTTPS and off-site backups.

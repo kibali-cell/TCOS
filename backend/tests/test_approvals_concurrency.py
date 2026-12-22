@@ -27,6 +27,8 @@ TABLES = {
     "medical_measurement": "medical_measurement_no_truncate",
     "education_assessment": "education_assessment_no_truncate",
     "education_attendance": "education_attendance_no_truncate",
+    "education_gradeband": "education_gradeband_no_truncate",
+    "finance_ledgerentry": "finance_ledgerentry_no_truncate",
 }
 
 

@@ -21,7 +21,10 @@ export interface ActivityRow {
 export interface DashboardData {
   figures: Figure[]
   approvals: { waiting_for_me: number; open_in_my_scope: number; mine_open: number } | null
-  finance: { figures: unknown[]; note: string } | null
+  finance: {
+    figures: { key: string; label: string; value: number }[]
+    note: string
+  } | null
   recent_activity: ActivityRow[] | null
   notifications: {
     unread: number

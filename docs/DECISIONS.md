@@ -594,3 +594,38 @@ Schools (reference list, not child data), education summary (previous schooling,
 
 ### D-138 Not built (open)
 School fees and requirements (belongs with Finance), timetables, national exam registration, and grade scales or class rankings (the Home has not told us its grading scheme; scores and a free-text grade are stored). Welfare staff cannot see education progress; if the owner wants social workers to read it, that is a one-line role change.
+
+## Owner decisions, 20 December 2026 (D-139 to D-140), applied to Slice 15
+
+### D-139 Welfare staff read education progress
+The seeded Social Welfare Officer role gets `education` VIEW (read-only). Installed databases get it from migration `rbac.0007`; reverse removes only that grant. Welfare staff still cannot add or change education records.
+
+### D-140 Configurable grading, with history kept
+* **Grade scale** (`GradeScale`, `GradeBand`): the Home defines its own grades. Each grade starts at a percentage and lasts to the next grade's start; the lowest must start at 0%, so there are no gaps or overlaps. Nothing about the scale is hard-coded: no assumed A to F.
+* **A scale is never edited.** Changing it creates a new version (with a reason) that becomes the active one; older versions stay readable. The database refuses to change or delete grade bands or scales.
+* **Each result stores** the assessment type, subject, score, maximum score (default 100, so 15/20 works), the grade, and the scale version that produced the grade. The server works out the grade from the percentage and the active scale; a client cannot supply a grade. So changing the scale later never rewrites an earlier result.
+* **Assessment types** (Examination, Test, Assignment to start) are a configurable list.
+* Teacher remarks stay optional. Academic period is year and term 1 to 3.
+* **Open:** a scale change takes effect on the Education Officer's EDIT right alone; the owner may want it to need Executive Director approval. If no scale is set, results are stored with a score only and no grade.
+
+## Slice 16: Finance (decisions D-141 to D-146)
+
+Owner direction (2026-12-20): go ahead with Slice 16. The design below is the developer's proposal.
+
+### D-141 The ledger is append-only; mistakes are reversed, never edited
+Amounts are whole Tanzanian shillings (integers). Ledger entries cannot be changed or deleted, even directly in the database. An entry is undone by a reversal entry that points at the original; a reversal counts as the opposite in balances and totals. An entry can be reversed once; a reversal cannot be reversed. Accounts and categories are never deleted; an account can be closed only when its balance is zero. An account can never go below zero (checked when the request is made and again when it is approved, with the accounts locked).
+
+### D-142 Money out goes through the Approval Centre
+Expenses, transfers between accounts and reversals are requests (type `FINANCE_PAYMENT`) and post to the ledger only when approved. The route is the requester's department approval chain, falling back to the Executive Director when none is set. The risk tier comes from the TZS policy exactly like a general request: **every payment is HIGH risk until the Board or Executive Director has ratified the limits** (D-020, D-066, Slice 11), and categories marked as payroll are always HIGH once the policy lists payroll. A HIGH decision needs the approver's password again. Nobody approves their own request. The ledger records who requested and who approved.
+
+### D-143 Income is recorded directly
+The Finance Officer records money received straight into the ledger (audited, never edited, reversible only by approval). Reasoning: income does not spend money. **Owner may instead want income also approved** (a second person confirming receipts is a good control against hidden theft); that is a small change.
+
+### D-144 Who sees finance
+`finance` VIEW: Finance Officer, Executive Director, Board Member. Record and request (CREATE) and set up accounts and categories (EDIT): Finance Officer only. Export (CSV): Finance Officer and Executive Director; every export is audited (row count and filters) and cells that could run as spreadsheet formulas are neutralised. Others (Welfare, Education, Medical, HR, Administrator) have no access. Receipts and invoices attach to ledger entries (encrypted, virus-scanned, finance key).
+
+### D-145 Opening balances are unreconciled
+Opening balances are typed in by the Finance Officer when an account is added; the screens say so. There is no bank reconciliation yet. The starting category list (Donations, Grants, Fundraising, Food and supplies, Utilities, School costs, Medical costs, Salaries, Transport, Maintenance and others) is only a convenience and is editable.
+
+### D-146 Not built (open)
+Budgets and budget-versus-actual, bank reconciliation, payroll (belongs with HR), donor ledgers and restricted funds (Donors), purchase orders (Procurement), multi-currency, offline entry of financial transactions (will arrive as pending when built, rule 14), VAT or tax reports, audited financial statements (balance sheet, cash-flow).

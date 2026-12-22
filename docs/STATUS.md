@@ -133,3 +133,13 @@ No personal names, personal e-mails or personal accounts appear in code, configu
 **Done but untested:** visual check of the new screens at 360/768/1280 and on a real phone; no new Playwright specs; the real document upload for education files (policy tested only).
 
 **Not done / open:** fees and school requirements (Finance); grading scheme and class rankings (needs the Home's scheme); per-child medical grants for Department Heads (D-135); no offline for education data (by decision); real children's data still waits for the data-protection review, HTTPS and off-site backups; User Guide not yet updated for Slices 13 to 15; Safeguarding Lead (the manager) not yet assigned in the system.
+
+## Education changes and Phase Two, Slice 16: Finance (2026-12-20)
+
+**Education (owner decisions D-139, D-140), done and tested:** welfare staff read-only access to education; configurable grading scale (versioned, history preserved, grade worked out by the server and stored with the scale version), configurable assessment types, maximum score per result.
+
+**Finance, done and tested (automated):** accounts (cash, bank, mobile money) with balances; categories; income recorded directly; expenses, transfers and reversals as Approval Centre requests that post only when approved; append-only ledger with database protection; no negative balances; ledger search and filters; monthly summary; CSV export (audited, formula-safe); receipts attached to entries; dashboard totals; screens Finance, Ledger, Entry. Backend 1023 passed/1 skipped; frontend 175 unit tests; Playwright 78 and offline 10 passed; migrations forward/back/forward on an empty database.
+
+**Done but untested:** visual check at 360/768/1280 and on a real phone; no new Playwright specs for education or finance; real receipt upload (policy tested only); the approval screens' display of the payment details was checked by the serializer only, not by eye.
+
+**Not done / open:** the Board has not been recorded as ratifying the TZS limits, so every payment is HIGH risk until it does (this is by design); budgets, bank reconciliation, payroll, donor funds, financial statements (D-146); offline financial entry; income approval (D-143, owner's choice); grade scale change approval (D-140); per-child medical grants for Department Heads (D-135); User Guide not yet updated for Slices 13 to 16; Safeguarding Lead (the manager) not yet assigned; real data still waits for the data-protection review, HTTPS and off-site backups.

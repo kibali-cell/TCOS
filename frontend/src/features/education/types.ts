@@ -31,11 +31,33 @@ export interface Assessment {
   enrolment: string
   year: number
   term: number
+  assessment_type: string | null
   subject: string
   score: string
+  max_score: string
+  percent: number
   grade: string
+  grade_scale: string | null
   remarks: string
   corrects: string | null
+}
+export interface AssessmentType {
+  id: string
+  name: string
+}
+export interface GradeBand {
+  grade: string
+  min_percent: string
+  meaning: string
+}
+export interface GradeScale {
+  id: string
+  name: string
+  version_number: number
+  is_active: boolean
+  reason: string
+  created_at: string
+  bands: GradeBand[]
 }
 export interface Attendance {
   id: string

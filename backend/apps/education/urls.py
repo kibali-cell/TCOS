@@ -4,6 +4,10 @@ from . import views
 
 urlpatterns = [
     path("attention/", views.AttentionView.as_view(), name="education-attention"),
+    path("grade-scales/", views.GradeScaleView.as_view(), name="education-grade-scales"),
+    path(
+        "assessment-types/", views.AssessmentTypeView.as_view(), name="education-assessment-types"
+    ),
     path("schools/", views.SchoolView.as_view(), name="education-schools"),
     path("children/<uuid:pk>/", views.RecordView.as_view(), name="education-record"),
     path("children/<uuid:pk>/profile/", views.ProfileView.as_view(), name="education-profile"),
