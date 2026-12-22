@@ -116,10 +116,17 @@ class GradeScaleView(_View):
         data = s.GradeScaleInput(data=request.data)
         data.is_valid(raise_exception=True)
         v = data.validated_data
-        scale = services.create_grade_scale(
+        scale, req = services.propose_grade_scale(
             request.user, name=v["name"], reason=v.get("reason", ""), bands=v["bands"]
         )
-        return Response(s.grade_scale(scale), status=status.HTTP_201_CREATED)
+        return Response(
+            {
+                **s.grade_scale(scale),
+                "request_id": str(req.pk),
+                "request_number": req.request_number,
+            },
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class AssessmentTypeView(_View):

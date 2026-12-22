@@ -3,15 +3,16 @@
 from datetime import date, timedelta
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection, transaction
 from django.db.utils import InternalError, ProgrammingError
 from django.utils import timezone
 
-from apps.approvals.models import ApprovalRequest, TzsLimitPolicy
+from apps.approvals.models import ApprovalRequest, DelegationPolicy, TzsLimitPolicy
 from apps.audit.models import AuditEvent
 from apps.core import documents as store
 from tests.approvals_helpers import url
-from tests.conftest import PASSWORD, patch, post
+from tests.conftest import PASSWORD, csrf_token, patch, post
 
 pytestmark = pytest.mark.django_db
 
@@ -83,6 +84,33 @@ def income(world, account, amount=500_000, **extra):
         **extra,
     }
     return post(world["finc"], FIN + "income/", body)
+
+
+PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+
+
+def evidence(world, request_id, who="finc"):
+    return world[who].post(
+        "/api/v1/documents/",
+        {
+            "parent_type": "approvals.ApprovalRequest",
+            "parent_id": str(request_id),
+            "file": SimpleUploadedFile("bank-statement.pdf", PDF),
+        },
+        format="multipart",
+        HTTP_X_CSRFTOKEN=csrf_token(world[who]),
+    )
+
+
+def booked_income(world, account, amount=500_000, **extra):
+    """Raise income, attach evidence, have the Executive Director verify it; return the entry."""
+    r = income(world, account, amount, **extra)
+    assert r.status_code == 201, r.content
+    rid = r.json()["request_id"]
+    assert evidence(world, rid).status_code == 201
+    assert approve(world, rid).status_code == 200
+    rows = world["finc"].get(FIN + "entries/?kind=INCOME").json()["results"]
+    return next(e for e in rows if e["amount_tzs"] == amount)
 
 
 def pay(world, account, amount=100_000, cat="Food and supplies", **extra):
@@ -180,13 +208,36 @@ def test_accounts_and_categories_validate(world, bank):
     assert {"Donations", "Salaries", "Uniforms"} <= names
 
 
-def test_income_is_recorded_directly_and_changes_the_balance(world, bank):
+def test_income_is_not_official_until_independently_verified(world, bank):
     r = income(world, bank, 250_000)
     assert r.status_code == 201, r.content
-    assert r.json()["number"].startswith(f"TXN-{TODAY.year}-") and r.json()["approved_by"] is None
+    rid = r.json()["request_id"]
+    assert balance(world, bank) == 1_000_000  # nothing is booked yet
+    assert world["finc"].get(FIN + "entries/?kind=INCOME").json()["count"] == 0
+    # the person who recorded it cannot verify it
+    own = post(world["finc"], url("requests", rid, "approve"), {"password": PASSWORD})
+    assert own.status_code in (400, 403, 404)
+    # without evidence even the verifier cannot confirm it
+    refused = approve(world, rid)
+    assert refused.status_code == 400 and "Attach" in refused.content.decode()
+    assert balance(world, bank) == 1_000_000
+    assert evidence(world, rid).status_code == 201
+    assert approve(world, rid).status_code == 200
     assert balance(world, bank) == 1_250_000
+    entry = world["finc"].get(FIN + "entries/?kind=INCOME").json()["results"][0]
+    assert entry["number"].startswith(f"TXN-{TODAY.year}-") and entry["approved_by"] is not None
     event = AuditEvent.objects.filter(event_type="FINANCE_ENTRY_POSTED").latest("occurred_at")
     assert event.metadata["amount_tzs"] == 250_000
+
+
+def test_a_rejected_income_entry_never_reaches_the_ledger(world, bank):
+    rid = income(world, bank, 90_000).json()["request_id"]
+    done = post(
+        world["edc"], url("requests", rid, "reject"), {"comment": "No proof", "password": PASSWORD}
+    )
+    assert done.status_code == 200
+    assert balance(world, bank) == 1_000_000
+    assert world["finc"].get(FIN + "entries/?kind=INCOME").json()["count"] == 0
 
 
 def test_income_validation(world, bank):
@@ -313,7 +364,7 @@ def test_a_mistake_is_undone_by_an_approved_reversal_never_by_editing(world, ban
 
 
 def test_a_reversal_that_would_overdraw_is_refused(world, bank):
-    inc = income(world, bank, 400_000).json()
+    inc = booked_income(world, bank, 400_000)
     posted = pay(world, bank, 1_300_000)
     assert posted.status_code == 201
     assert approve(world, posted.json()["request_id"]).status_code == 200  # leaves 100,000
@@ -374,7 +425,7 @@ def test_salary_payments_are_always_high_risk(world, bank):
 
 
 def test_the_ledger_and_accounts_are_protected_in_the_database(world, bank):
-    income(world, bank)
+    booked_income(world, bank)
     for sql in (
         "UPDATE finance_ledgerentry SET amount_tzs = 1",
         "DELETE FROM finance_ledgerentry",
@@ -400,7 +451,7 @@ def test_closing_an_account_needs_it_to_be_empty(world, bank, cash):
 
 
 def test_summary_lists_income_and_expense_by_category(world, bank):
-    income(world, bank, 300_000)
+    booked_income(world, bank, 300_000)
     posted_expense(world, bank, 120_000)
     s = world["finc"].get(FIN + "summary/?from=" + iso(-5)).json()
     assert s["income_tzs"] == 300_000 and s["expense_tzs"] == 120_000 and s["net_tzs"] == 180_000
@@ -409,7 +460,7 @@ def test_summary_lists_income_and_expense_by_category(world, bank):
 
 
 def test_entries_can_be_searched_and_filtered(world, bank):
-    income(world, bank, 100_000, description="Church collection (fictional)")
+    booked_income(world, bank, 100_000, description="Church collection (fictional)")
     posted_expense(world, bank)
     assert world["finc"].get(FIN + "entries/?kind=INCOME").json()["count"] == 1
     assert world["finc"].get(FIN + "entries/?q=church").json()["count"] == 1
@@ -419,7 +470,9 @@ def test_entries_can_be_searched_and_filtered(world, bank):
 
 
 def test_export_is_audited_and_blocks_spreadsheet_formulas(world, bank):
-    income(world, bank, 100_000, description='=HYPERLINK("http://example.com")', payee="+cmd")
+    booked_income(
+        world, bank, 100_000, description='=HYPERLINK("http://example.com")', payee="+cmd"
+    )
     r = world["finc"].get(FIN + "export/")
     assert r.status_code == 200 and r["Content-Type"].startswith("text/csv")
     text = r.content.decode()
@@ -429,7 +482,7 @@ def test_export_is_audited_and_blocks_spreadsheet_formulas(world, bank):
 
 
 def test_receipts_attach_only_with_finance_rights(world, bank):
-    e = income(world, bank).json()
+    e = booked_income(world, bank)
     policy = store.PARENTS["ledger_entry"]
     assert policy.can_view(world["fin"], e["id"]) and policy.can_attach(world["fin"], e["id"])
     assert policy.can_view(world["ed"], e["id"]) and not policy.can_attach(world["ed"], e["id"])
@@ -450,7 +503,7 @@ def test_the_dashboard_shows_live_totals_once_accounts_exist(world):
             "opening_date": iso(-30),
         },
     ).json()
-    income(world, account, 100_000)
+    booked_income(world, account, 100_000)
     after = world["edc"].get("/api/v1/dashboard/").json()["finance"]
     figures = {f["key"]: f["value"] for f in after["figures"]}
     assert figures["money_held"] == 600_000 and figures["month_income"] in (0, 100_000)
@@ -463,3 +516,128 @@ def test_finance_tables_are_confidential_and_online_only():
         policy = model.SYNC_POLICY
         assert policy["classification"] == "CONFIDENTIAL"
         assert policy["offline_read"] is False and policy["offline_write"] is False
+
+
+# --- Delegation of payment approval (D-147, D-148) --------------------------------------------
+
+
+def _active_delegation(world):
+    return DelegationPolicy.objects.create(
+        version_number=1,
+        state="ACTIVE",
+        tier1_max=200_000,
+        tier2_max=2_000_000,
+        tier3_max=10_000_000,
+        reason="Test",
+        ratified_by=world["board"],
+        ratified_at=timezone.now(),
+    )
+
+
+def _route_roles(request_id):
+    row = ApprovalRequest.objects.get(pk=request_id)
+    return [e.get("role_codes") or [e["type"]] for e in row.route]
+
+
+@pytest.mark.unratified_limits
+def test_without_a_ratified_delegation_payments_keep_the_fallback_and_stay_high_risk(world, bank):
+    rid = pay(world, bank, 50_000).json()["request_id"]
+    row = ApprovalRequest.objects.get(pk=rid)
+    assert all(e.get("source") != "DELEGATION" for e in row.route)
+    assert row.risk_level == "HIGH"  # limits are unratified in this app until the Board acts
+
+
+@pytest.mark.parametrize(
+    "amount,expected",
+    [
+        (200_000, [["DEPARTMENT_HEAD"]]),
+        (200_001, [["DEPARTMENT_HEAD"], ["FINANCE_APPROVER"]]),
+        (2_000_000, [["DEPARTMENT_HEAD"], ["FINANCE_APPROVER"]]),
+        (2_000_001, [["EXECUTIVE_DIRECTOR"], ["FINANCE_APPROVER"]]),
+        (10_000_000, [["EXECUTIVE_DIRECTOR"], ["FINANCE_APPROVER"]]),
+        (10_000_001, [["BOARD_MEMBER"]]),
+    ],
+)
+def test_the_route_follows_the_ratified_amount_tiers(world, amount, expected):
+    from apps.approvals.models import ApprovalRequest as R
+    from apps.approvals.services import delegation_tier, finance_route
+
+    policy = _active_delegation(world)
+    tier = delegation_tier(amount, policy)
+    fake = R(amount_tzs=amount, payload={})
+    assert [e.get("role_codes") or [e["type"]] for e in finance_route(fake)] == expected
+    assert tier in (1, 2, 3, 4)
+
+
+def test_out_of_budget_spending_is_escalated_one_level(world):
+    from apps.approvals.services import delegation_tier
+
+    policy = _active_delegation(world)
+    assert delegation_tier(100_000, policy, True) == 2
+    assert delegation_tier(5_000_000, policy, True) == 4
+    assert delegation_tier(50_000_000, policy, True) == 4
+
+
+def test_an_out_of_budget_payment_needs_a_note(world, bank):
+    assert pay(world, bank, out_of_budget=True).status_code == 400
+    ok = pay(world, bank, out_of_budget=True, budget_note="Roof repair after storm")
+    assert ok.status_code == 201, ok.content
+    payload = ApprovalRequest.objects.get(pk=ok.json()["request_id"]).payload
+    assert payload["out_of_budget"] is True and payload["budget_note"]
+
+
+def test_only_the_board_can_make_a_delegation_proposal_active(world):
+    r = post(
+        world["adminc"], "/api/v1/approvals/delegation/propose/", {"reason": "Proposed structure"}
+    )
+    assert r.status_code == 201, r.content
+    rid = r.json()["id"]
+    state = world["adminc"].get("/api/v1/approvals/delegation/").json()
+    assert state["active"] is None and state["pending"] is not None  # proposing activates nothing
+    assert post(
+        world["edc"], url("requests", rid, "approve"), {"password": PASSWORD}
+    ).status_code in (400, 403, 404)
+    assert DelegationPolicy.objects.filter(state="ACTIVE").count() == 0
+    assert (
+        post(world["boardc"], url("requests", rid, "approve"), {"password": PASSWORD}).status_code
+        == 200
+    )
+    active = world["adminc"].get("/api/v1/approvals/delegation/").json()["active"]
+    assert active["tier1_max"] == 200_000 and active["tier3_max"] == 10_000_000
+    assert AuditEvent.objects.filter(event_type="FINANCE_DELEGATION_ACTIVATED").count() == 1
+
+
+def test_people_without_administration_rights_may_not_propose_a_delegation(world):
+    for key in ("finc", "swc", "hrc"):
+        assert post(
+            world[key], "/api/v1/approvals/delegation/propose/", {"reason": "x"}
+        ).status_code in (403, 404)
+
+
+def test_a_rejected_delegation_proposal_is_never_active(world):
+    rid = post(
+        world["adminc"], "/api/v1/approvals/delegation/propose/", {"reason": "Proposed"}
+    ).json()["id"]
+    done = post(
+        world["boardc"],
+        url("requests", rid, "reject"),
+        {"comment": "Not yet", "password": PASSWORD},
+    )
+    assert done.status_code == 200
+    assert DelegationPolicy.objects.filter(state="ACTIVE").count() == 0
+    assert DelegationPolicy.objects.filter(state="REJECTED").count() == 1
+
+
+@pytest.mark.unratified_limits
+def test_proposing_tzs_limits_does_not_activate_them(world, bank):
+    _policy(world, False)
+    assert TzsLimitPolicy.objects.filter(state="ACTIVE", is_ratified=True).count() == 0
+    rid = pay(world, bank, 1_000).json()["request_id"]
+    assert ApprovalRequest.objects.get(pk=rid).risk_level == "HIGH"
+
+
+def test_the_finance_approver_role_can_decide_but_not_record(staff, world):
+    _, client = staff("FINANCE_APPROVER", username="fapprover")
+    assert client.get(FIN + "accounts/").status_code == 200
+    assert post(client, FIN + "income/", {}).status_code == 403
+    assert post(client, FIN + "payments/", {}).status_code == 403

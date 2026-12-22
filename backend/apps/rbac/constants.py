@@ -42,6 +42,7 @@ MODULE_CODES = tuple(code for code, _ in MODULES)
 
 ADMINISTRATOR_ROLE = "ADMINISTRATOR"
 SAFEGUARDING_LEAD_ROLE = "SAFEGUARDING_LEAD"  # D-126
+FINANCE_APPROVER_ROLE = "FINANCE_APPROVER"  # D-147: second finance step, verifies income
 AUDITOR_ROLE = "INDEPENDENT_AUDITOR"  # formally appointed by the Board (D-120)
 
 # --- What counts as a SENSITIVE role (D-044, D-065) ------------------------------------

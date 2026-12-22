@@ -20,6 +20,12 @@ urlpatterns = [
     path(
         "board-representative/", views.BoardRepresentativeView.as_view(), name="approval-board-rep"
     ),
+    path("delegation/", views.DelegationView.as_view(), name="approval-delegation"),
+    path(
+        "delegation/propose/",
+        views.DelegationProposeView.as_view(),
+        name="approval-delegation-propose",
+    ),
     path("tzs-limits/", views.TzsLimitsView.as_view(), name="approval-tzs"),
     path("tzs-limits/propose/", views.TzsProposeView.as_view(), name="approval-tzs-propose"),
 ]

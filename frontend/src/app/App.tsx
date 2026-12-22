@@ -8,6 +8,7 @@ import { UserDetailPage } from '../features/users/UserDetailPage'
 import { UsersPage } from '../features/users/UsersPage'
 import { AccessReviewPage } from '../features/approvals/AccessReviewPage'
 import { ApprovalsPage } from '../features/approvals/ApprovalsPage'
+import { DelegationPage } from '../features/approvals/DelegationPage'
 import { LimitsPage } from '../features/approvals/LimitsPage'
 import { NewRequestPage } from '../features/approvals/NewRequestPage'
 import { RequestDetailPage } from '../features/approvals/RequestDetailPage'
@@ -18,6 +19,8 @@ import { EducationPage } from '../features/education/EducationPage'
 import { EducationRecordPage } from '../features/education/EducationRecordPage'
 import { EntryPage } from '../features/finance/EntryPage'
 import { FinancePage } from '../features/finance/FinancePage'
+import { EmployeePage } from '../features/hr/EmployeePage'
+import { HrPage } from '../features/hr/HrPage'
 import { LedgerPage } from '../features/finance/LedgerPage'
 import { MedicalPage } from '../features/medical/MedicalPage'
 import { MedicalRecordPage } from '../features/medical/MedicalRecordPage'
@@ -84,6 +87,10 @@ export function App() {
             <Route path="finance/ledger" element={<LedgerPage />} />
             <Route path="finance/ledger/:id" element={<EntryPage />} />
           </Route>
+          <Route element={<RequirePermission module="hr" action="VIEW" />}>
+            <Route path="hr" element={<HrPage />} />
+            <Route path="hr/:id" element={<EmployeePage />} />
+          </Route>
           <Route element={<RequirePermission module="medical" action="VIEW" />}>
             <Route path="medical" element={<MedicalPage />} />
             <Route path="medical/:id" element={<MedicalRecordPage />} />
@@ -97,6 +104,7 @@ export function App() {
           <Route element={<RequirePermission module="approvals" action="VIEW" />}>
             <Route path="approvals" element={<ApprovalsPage />} />
             <Route path="approvals/limits" element={<LimitsPage />} />
+            <Route path="approvals/delegation" element={<DelegationPage />} />
             <Route path="approvals/board-representative" element={<BoardRepresentativePage />} />
             <Route path="approvals/:id" element={<RequestDetailPage />} />
           </Route>

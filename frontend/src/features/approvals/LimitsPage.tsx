@@ -15,7 +15,10 @@ function PolicyCard({ policy, title }: { policy: Policy; title: string }) {
       <p>
         {policy.is_ratified ? (
           <span className="badge">
-            Ratified by {policy.ratified_by?.name} on {formatDateTime(policy.ratified_at)}
+            Ratified by {policy.ratified_by?.name}
+            {policy.ratified_authority === 'BOARD' && ' (Board)'}
+            {policy.ratified_authority === 'EXECUTIVE_DIRECTOR' && ' (Executive Director)'} on{' '}
+            {formatDateTime(policy.ratified_at)}
           </span>
         ) : (
           <span className="badge warn">Provisional: not yet ratified by the Board</span>

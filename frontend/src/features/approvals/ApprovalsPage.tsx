@@ -162,6 +162,9 @@ export function ApprovalsPage() {
         <Link to="/approvals/limits" className="button">
           TZS limits
         </Link>
+        <Link to="/approvals/delegation" className="button">
+          Payment approval route
+        </Link>
       </div>
       <div role="tablist" aria-label="Approval lists" className="button-row">
         {tabs.map(([key, label]) => (

@@ -402,3 +402,34 @@ describe('TZS limits and access review', () => {
     expect(screen.getByText(/Never copied to phones/)).toBeInTheDocument()
   })
 })
+
+describe('Payment approval route', () => {
+  afterEach(() => vi.restoreAllMocks())
+  it('says the route is provisional until the Board ratifies it', async () => {
+    mockApi({
+      'GET /auth/me/': APPROVER,
+      'GET /health/': HEALTH,
+      'GET /approvals/summary/': SUMMARY,
+      'GET /approvals/delegation/': {
+        body: {
+          active: null,
+          pending: null,
+          history: [],
+          can_propose: false,
+          explanation: 'Until the Board ratifies.',
+        },
+      },
+    })
+    render(
+      <MemoryRouter initialEntries={['/approvals/delegation']}>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText(/not yet ratified by the Board/)).toBeInTheDocument()
+    expect(
+      screen.queryByRole('form', { name: 'Propose an approval route' }),
+    ).not.toBeInTheDocument()
+  })
+})

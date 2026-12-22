@@ -68,6 +68,17 @@ class GradeScale(models.Model):
     name = models.CharField(max_length=80)
     version_number = models.PositiveIntegerField(unique=True)
     is_active = models.BooleanField(default=False)
+    # PROPOSED until the Executive Director approves it (D-149); then ACTIVE; later SUPERSEDED.
+    state = models.CharField(
+        max_length=12,
+        default="ACTIVE",
+        choices=[
+            ("PROPOSED", "Awaiting approval"),
+            ("ACTIVE", "In force"),
+            ("SUPERSEDED", "Replaced"),
+            ("REJECTED", "Not approved"),
+        ],
+    )
     reason = models.CharField(max_length=300, blank=True)
     created_by = models.ForeignKey(User, null=True, on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)

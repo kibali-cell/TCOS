@@ -23,6 +23,7 @@ from apps.approvals import services as approvals
 from apps.approvals.models import FINANCE_PAYMENT, OPEN_STATUSES, ApprovalRequest
 from apps.audit import events
 from apps.audit.service import record as audit
+from apps.core.models import Document
 from apps.rbac.permissions import can
 
 from .models import Account, Category, LedgerEntry, LedgerSequence
@@ -215,34 +216,52 @@ def _dates(entry_date, account):
 
 
 @transaction.atomic
-def record_income(actor, data) -> LedgerEntry:
+def request_income(actor, data) -> ApprovalRequest:
+    """Money received is not an official record until someone other than the recorder has
+    verified it against evidence (D-143). This raises the verification request; the recorder
+    then attaches the receipt or bank statement to it."""
     _need(actor, "CREATE")
     account = _live_account(data["account"], "account")
     category = _live_category(data["category"], "INCOME")
     amount = _amount(data["amount_tzs"])
     _dates(data["entry_date"], account)
-    _check_funds(_deltas("INCOME", False, account, None, amount))
-    entry = LedgerEntry.objects.create(
-        number=_next_number(),
-        entry_date=data["entry_date"],
-        kind="INCOME",
+    description = _clean(data["description"], "description")
+    payload = {
+        "what": "Income",
+        "entry_kind": "INCOME",
+        "account_id": str(account.pk),
+        "account_name": account.name,
+        "category_id": str(category.pk),
+        "category_name": category.name,
+        "entry_date": data["entry_date"].isoformat(),
+        "payee": _clean(data.get("payee"), "payee", maximum=160, required=False),
+        "reference": _clean(data.get("reference"), "reference", maximum=80, required=False),
+        "needs_evidence": True,
+    }
+    request = approvals.request_finance_payment(
+        actor,
+        title=f"Verify income TZS {amount:,}: {description[:80]}",
+        description=description,
         amount_tzs=amount,
-        account=account,
-        category=category,
-        description=_clean(data["description"], "description"),
-        payee=_clean(data.get("payee"), "payee", maximum=160, required=False),
-        reference=_clean(data.get("reference"), "reference", maximum=80, required=False),
-        recorded_by=actor,
+        kind="",
+        payload=payload,
     )
     _log(
-        events.FINANCE_ENTRY_POSTED,
+        events.FINANCE_PAYMENT_REQUESTED,
         actor,
-        entry,
-        number=entry.number,
+        object_type="approvals.ApprovalRequest",
+        object_id=request.pk,
+        request_number=request.request_number,
         kind="INCOME",
         amount_tzs=amount,
     )
-    return entry
+    return request
+
+
+def _has_evidence(request) -> bool:
+    return Document.objects.filter(
+        parent_type="approvals.ApprovalRequest", parent_id=request.pk, is_archived=False
+    ).exists()
 
 
 def _open_request_exists(**payload):
@@ -282,6 +301,11 @@ def request_payment(actor, data) -> ApprovalRequest:
         "payee": _clean(data.get("payee"), "payee", maximum=160, required=False),
         "reference": _clean(data.get("reference"), "reference", maximum=80, required=False),
     }
+    if data.get("out_of_budget"):
+        # The system has no budgets yet, so the requester declares it; the server escalates
+        # the approval one level and the approvers see the reason (D-148).
+        payload["out_of_budget"] = True
+        payload["budget_note"] = _clean(data.get("budget_note"), "budget_note", maximum=300)
     title = (
         f"Transfer TZS {amount:,} from {account.name} to {to_account.name}"
         if kind == "TRANSFER"
@@ -377,6 +401,30 @@ def post_approved(request, approver) -> LedgerEntry:
             payee=original.payee,
             reference=original.reference,
             reverses=original,
+            request=request,
+            recorded_by=request.requester,
+            approved_by=approver,
+        )
+    elif p.get("entry_kind") == "INCOME":
+        if not _has_evidence(request):
+            _invalid(
+                "evidence",
+                "Attach the receipt or bank statement to this request before it can be verified.",
+            )
+        account = Account.objects.get(pk=p["account_id"])
+        if not account.is_active:
+            _invalid("account", f"{account.name} has been closed.")
+        category = Category.objects.get(pk=p["category_id"])
+        entry = LedgerEntry.objects.create(
+            number=_next_number(),
+            entry_date=date.fromisoformat(p["entry_date"]),
+            kind="INCOME",
+            amount_tzs=request.amount_tzs,
+            account=account,
+            category=category,
+            description=request.description[:300],
+            payee=p.get("payee", ""),
+            reference=p.get("reference", ""),
             request=request,
             recorded_by=request.requester,
             approved_by=approver,

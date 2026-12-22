@@ -55,6 +55,8 @@ export interface GradeScale {
   name: string
   version_number: number
   is_active: boolean
+  state: 'PROPOSED' | 'ACTIVE' | 'SUPERSEDED' | 'REJECTED'
+  state_label: string
   reason: string
   created_at: string
   bands: GradeBand[]

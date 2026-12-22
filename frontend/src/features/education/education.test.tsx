@@ -137,6 +137,8 @@ describe('education', () => {
               name: 'Home scale',
               version_number: 2,
               is_active: true,
+              state: 'ACTIVE',
+              state_label: 'In use',
               reason: 'Changed',
               created_at: '2026-12-01T00:00:00Z',
               bands: [
@@ -149,6 +151,8 @@ describe('education', () => {
               name: 'Home scale',
               version_number: 1,
               is_active: false,
+              state: 'SUPERSEDED',
+              state_label: 'Replaced',
               reason: '',
               created_at: '2026-01-01T00:00:00Z',
               bands: [{ grade: 'A', min_percent: '0.0', meaning: '' }],
@@ -161,6 +165,36 @@ describe('education', () => {
     expect(await screen.findByText(/version 2/)).toBeInTheDocument()
     expect(screen.getByText('Earlier scales (1)')).toBeInTheDocument()
     // A read-only viewer gets no button to change the scale.
+    expect(screen.queryByRole('button', { name: /grading scale/ })).not.toBeInTheDocument()
+  })
+
+  it('shows a proposed scale as waiting for approval and offers no second proposal', async () => {
+    mockApi({
+      'GET /auth/me/': meAs({ education: { VIEW: 'ALL', EDIT: 'ALL' } }),
+      'GET /education/schools/': { body: { results: [] } },
+      'GET /education/attention/': { body: { results: [] } },
+      'GET /education/assessment-types/': { body: { results: [] } },
+      'GET /education/grade-scales/': {
+        body: {
+          results: [
+            {
+              id: 'g3',
+              name: 'New scale',
+              version_number: 3,
+              is_active: false,
+              state: 'PROPOSED',
+              state_label: 'Waiting for approval',
+              reason: 'x',
+              created_at: '2026-12-01T00:00:00Z',
+              bands: [{ grade: 'A', min_percent: '0.0', meaning: '' }],
+            },
+          ],
+        },
+      },
+    })
+    renderAt('/education')
+    expect(await screen.findByText(/Waiting for approval:/)).toBeInTheDocument()
+    expect(screen.getByText(/No grading scale is set/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /grading scale/ })).not.toBeInTheDocument()
   })
 })

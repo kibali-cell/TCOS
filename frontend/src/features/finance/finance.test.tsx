@@ -80,7 +80,7 @@ describe('finance', () => {
     )
     await userEvent.type(screen.getByLabelText('What it is for'), 'Rice')
     await userEvent.click(screen.getByRole('button', { name: 'Send for approval' }))
-    expect(await screen.findByText(/Sent for approval as REQ-9/)).toBeInTheDocument()
+    expect(await screen.findByText(/Sent as REQ-9/)).toBeInTheDocument()
     const post = calls.find((c) => c.method === 'POST')
     expect(post?.body).toMatchObject({
       kind: 'EXPENSE',
@@ -99,7 +99,7 @@ describe('finance', () => {
     })
     renderAt('/finance')
     await screen.findByText('TZS 1,250,000')
-    expect(screen.queryByRole('button', { name: 'Record income' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Send for verification' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add account' })).not.toBeInTheDocument()
   })
 

@@ -339,6 +339,18 @@ def scale(client, bands=BANDS, **extra):
     return post(client, EDU + "grade-scales/", {"name": "Home scale", "bands": bands, **extra})
 
 
+def adopt(world, bands=BANDS, **extra):
+    """Propose a scale as the Education Officer and approve it as the Executive Director."""
+    r = scale(world["educ"], bands, **extra)
+    assert r.status_code == 201, r.content
+    done = post(
+        world["edc"], url("requests", r.json()["request_id"], "approve"), {"password": PASSWORD}
+    )
+    assert done.status_code == 200, done.content
+    body = world["educ"].get(EDU + "grade-scales/").json()["results"]
+    return next(x for x in body if x["id"] == r.json()["id"])
+
+
 def result(world, child, enrolment, score, maximum=None, **extra):
     body = {
         "enrolment": enrolment,
@@ -361,7 +373,7 @@ def test_without_a_configured_scale_no_grade_is_invented(world, child, school):
 
 
 def test_the_grade_comes_from_the_homes_scale_and_the_percentage(world, child, school):
-    assert scale(world["educ"]).status_code == 201
+    adopt(world)
     e = enrol(world["educ"], child, school).json()
     cases = [
         ("75", None, "A"),
@@ -403,7 +415,7 @@ def test_score_and_maximum_are_validated(world, child, school):
 
 
 def test_changing_the_scale_never_rewrites_old_grades(world, child, school):
-    scale(world["educ"])
+    adopt(world)
     e = enrol(world["educ"], child, school).json()
     old = result(world, child, e["id"], "70").json()
     assert old["grade"] == "B"
@@ -412,8 +424,8 @@ def test_changing_the_scale_never_rewrites_old_grades(world, child, school):
         {"grade": "Pass", "min_percent": "50"},
         {"grade": "Fail", "min_percent": "0"},
     ]
-    v2 = scale(world["educ"], harder, reason="Ministry changed the scale")
-    assert v2.status_code == 201 and v2.json()["version_number"] == 2 and v2.json()["is_active"]
+    v2 = adopt(world, harder, reason="Ministry changed the scale")
+    assert v2["version_number"] == 2 and v2["is_active"]
     new = result(world, child, e["id"], "70").json()
     assert new["grade"] == "Pass" and new["grade_scale"].endswith("v2")
     shown = {a["id"]: a for a in world["educ"].get(rec(child)).json()["assessments"]}
@@ -445,19 +457,19 @@ def test_scale_rules(world):
         ).status_code
         == 400
     )
-    assert scale(ed).status_code == 201
+    adopt(world)
     assert scale(ed).status_code == 400  # a later version needs a reason
 
 
 def test_only_education_editors_change_the_scale(world):
-    assert scale(world["educ"]).status_code == 201
+    adopt(world)
     for key in ("swc", "edc", "medc", "adminc"):
         assert scale(world[key], reason="x").status_code in (403, 404)
     assert world["swc"].get(EDU + "grade-scales/").status_code == 200  # read-only for welfare
 
 
 def test_scales_and_bands_are_protected_in_the_database(world):
-    scale(world["educ"])
+    adopt(world)
     for sql in (
         "UPDATE education_gradeband SET grade = 'Z'",
         "DELETE FROM education_gradeband",
@@ -478,3 +490,50 @@ def test_assessment_types_are_configurable_and_start_with_three(world):
     scale(world["educ"])
     event = AuditEvent.objects.filter(event_type="EDUCATION_GRADE_SCALE_CHANGED").get()
     assert event.metadata["version"] == 1
+
+
+# --- Grading scale approval (D-149) -----------------------------------------------------------
+
+
+def test_a_proposed_scale_is_inactive_until_the_executive_director_approves(world, child, school):
+    r = scale(world["educ"])
+    assert r.status_code == 201 and r.json()["state"] == "PROPOSED" and not r.json()["is_active"]
+    e = enrol(world["educ"], child, school).json()
+    assert result(world, child, e["id"], "75").json()["grade"] == ""  # nothing active yet
+    own = post(
+        world["educ"], url("requests", r.json()["request_id"], "approve"), {"password": PASSWORD}
+    )
+    assert own.status_code in (400, 403, 404)  # nobody approves their own proposal
+    assert (
+        post(
+            world["edc"], url("requests", r.json()["request_id"], "approve"), {"password": PASSWORD}
+        ).status_code
+        == 200
+    )
+    assert result(world, child, e["id"], "75").json()["grade"] == "A"
+
+
+def test_a_rejected_scale_never_becomes_active(world, child, school):
+    adopt(world)
+    r = scale(
+        world["educ"],
+        [{"grade": "X", "min_percent": "0"}, {"grade": "Y", "min_percent": "50"}],
+        reason="try",
+    )
+    assert r.status_code == 201
+    done = post(
+        world["edc"],
+        url("requests", r.json()["request_id"], "reject"),
+        {"comment": "No", "password": PASSWORD},
+    )
+    assert done.status_code == 200, done.content
+    rows = world["educ"].get(EDU + "grade-scales/").json()["results"]
+    assert [x["state"] for x in rows] == ["REJECTED", "ACTIVE"]
+    e = enrol(world["educ"], child, school).json()
+    assert result(world, child, e["id"], "80").json()["grade"] == "A"  # still the old scale
+    assert scale(world["educ"], reason="again").status_code == 201  # a new proposal is allowed
+
+
+def test_only_one_scale_proposal_may_be_open(world):
+    assert scale(world["educ"]).status_code == 201
+    assert scale(world["educ"], reason="second").status_code == 400

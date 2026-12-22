@@ -86,6 +86,7 @@ export interface Policy {
   is_ratified: boolean
   ratified_by: PersonRef | null
   ratified_at: string | null
+  ratified_authority?: string
   request_id: string | null
   created_at: string
 }

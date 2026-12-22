@@ -36,8 +36,12 @@ from .models import (
     BOARD_REP_DESIGNATION,
     CHILD_ADMISSION,
     CHILD_EXIT,
+    EMPLOYMENT_TERMINATION,
+    FINANCE_DELEGATION_CHANGE,
     FINANCE_PAYMENT,
     GENERAL,
+    GRADE_SCALE_CHANGE,
+    LEAVE_REQUEST,
     OPEN_STATUSES,
     ROLE_GRANT,
     TWO_FACTOR_RESET,
@@ -45,6 +49,7 @@ from .models import (
     ApprovalAction,
     ApprovalAssignee,
     ApprovalRequest,
+    DelegationPolicy,
     Notification,
     RequestSequence,
     TzsLimitPolicy,
@@ -207,6 +212,10 @@ def _excluded_ids(request: ApprovalRequest, extra=()) -> set:
     grantee = request.payload.get("user_id") if request.request_type in subject_types else None
     if grantee:
         excluded.add(_uuid(grantee))
+    if request.request_type in (LEAVE_REQUEST, EMPLOYMENT_TERMINATION) and request.payload.get(
+        "employee_user_id"
+    ):
+        excluded.add(_uuid(request.payload["employee_user_id"]))  # nobody decides their own leave
     return excluded
 
 
@@ -331,6 +340,66 @@ def build_route(request: ApprovalRequest) -> list[dict]:
                 "no_escalation": True,
             }
         ]
+    if request.request_type == FINANCE_DELEGATION_CHANGE:
+        # Only the Board ratifies who may approve payments (D-148); the Executive Director
+        # may not.
+        return [
+            {
+                "type": "ROLES",
+                "role_codes": [BOARD],
+                "order": 1,
+                "label": "Board Member",
+                "source": "SYSTEM",
+                "no_escalation": True,
+            }
+        ]
+    if request.request_type == GRADE_SCALE_CHANGE:
+        return [
+            {
+                "type": "ROLES",
+                "role_codes": [ED],
+                "order": 1,
+                "label": "Executive Director",
+                "source": "SYSTEM",
+                "no_escalation": True,
+            }
+        ]
+    if request.request_type == EMPLOYMENT_TERMINATION:
+        if request.payload.get("target_is_ed"):
+            return [
+                {
+                    "type": "BOARD_REPS",
+                    "order": 1,
+                    "label": "Designated Board representative",
+                    "source": "SYSTEM",
+                    "no_escalation": True,
+                }
+            ]
+        return [
+            {
+                "type": "ROLES",
+                "role_codes": [ED],
+                "order": 1,
+                "label": "Executive Director",
+                "source": "SYSTEM",
+                "no_escalation": True,
+            }
+        ]
+    if request.request_type == LEAVE_REQUEST:
+        # The head of the employee's department decides; if that is the employee (or the
+        # requester) or the post is vacant, the request escalates to the Executive Director.
+        return [
+            {
+                "type": "DEPARTMENT_HEAD",
+                "order": 1,
+                "label": "Head of the employee's department",
+                "source": "SYSTEM",
+            }
+        ]
+    if request.request_type == FINANCE_PAYMENT:
+        route = finance_route(request)
+        if route:
+            return route
     if request.request_type == TZS_LIMITS_CHANGE:
         return [
             {
@@ -367,6 +436,67 @@ def build_route(request: ApprovalRequest) -> list[dict]:
     for number, entry in enumerate(steps, start=1):
         entry["order"] = number
     return steps
+
+
+FINANCE_APPROVER = "FINANCE_APPROVER"
+
+
+def delegation_tier(amount, policy, out_of_budget=False) -> int:
+    """1 to 4. Out-of-budget spending is escalated one level (D-148)."""
+    if amount <= policy.tier1_max:
+        tier = 1
+    elif amount <= policy.tier2_max:
+        tier = 2
+    elif amount <= policy.tier3_max:
+        tier = 3
+    else:
+        tier = 4
+    return min(tier + 1, 4) if out_of_budget else tier
+
+
+def finance_route(request) -> list[dict]:
+    """The route for a payment, transfer, reversal or income (D-142, D-147, D-148).
+
+    * Income entries are verified by a Finance Approver (or the Executive Director), never by
+      the person who recorded them.
+    * Other money movements follow the delegation tiers once the Board has ratified them.
+    * Until then (no active delegation) an empty list is returned, and the department chain with
+      its Executive Director fallback is used, as before.
+    """
+    payload = request.payload or {}
+    if payload.get("entry_kind") == "INCOME":
+        return [
+            {
+                "type": "ROLES",
+                "role_codes": [FINANCE_APPROVER, ED],
+                "order": 1,
+                "label": "Finance Approver or Executive Director (verifies the income)",
+                "source": "SYSTEM",
+            }
+        ]
+    policy = DelegationPolicy.objects.filter(state="ACTIVE").first()
+    if policy is None:
+        return []
+    tier = delegation_tier(request.amount_tzs or 0, policy, bool(payload.get("out_of_budget")))
+    head = {"type": "DEPARTMENT_HEAD", "label": "Head of the department"}
+    finance = {
+        "type": "ROLES",
+        "role_codes": [FINANCE_APPROVER],
+        "label": "Finance Approver",
+        "no_escalation": True,
+    }
+    ed = {"type": "ROLES", "role_codes": [ED], "label": "Executive Director"}
+    board = {
+        "type": "ROLES",
+        "role_codes": [BOARD],
+        "label": "Board Member",
+        "no_escalation": True,
+    }
+    steps = {1: [head], 2: [head, finance], 3: [ed, finance], 4: [board]}[tier]
+    route = []
+    for number, step in enumerate(steps, start=1):
+        route.append({**step, "order": number, "source": "DELEGATION"})
+    return route
 
 
 def _set_assignees(request, step_number, people):
@@ -521,7 +651,7 @@ def _submit_locked(actor, request, *, via_sync=False):
     from_status = request.status
     request.request_number = next_request_number()
     policy = limits.active_policy()
-    if request.request_type in (GENERAL, FINANCE_PAYMENT):
+    if request.request_type in (GENERAL, FINANCE_PAYMENT, LEAVE_REQUEST):
         request.risk_level = limits.risk_for(
             request.amount_tzs, request.payload.get("kind", ""), policy
         )
@@ -849,9 +979,39 @@ def _run_executor(request, approver):
         from apps.finance import services as finance_services
 
         finance_services.post_approved(request, approver)
+    elif request.request_type == LEAVE_REQUEST:
+        from apps.hr import services as hr_services
+
+        hr_services.leave_decided(request, approver, approved=True)
+    elif request.request_type == EMPLOYMENT_TERMINATION:
+        from apps.hr import services as hr_services
+
+        hr_services.termination_decided(request, approver, approved=True)
+    elif request.request_type == FINANCE_DELEGATION_CHANGE:
+        _execute_delegation_change(request, approver)
+    elif request.request_type == GRADE_SCALE_CHANGE:
+        from apps.education import services as education_services
+
+        education_services.apply_grade_scale(request, approver)
 
 
 def _run_closed(request, actor):
+    if request.request_type == EMPLOYMENT_TERMINATION:
+        from apps.hr import services as hr_services
+
+        hr_services.termination_decided(request, actor, approved=False)
+    if request.request_type == LEAVE_REQUEST:
+        from apps.hr import services as hr_services
+
+        hr_services.leave_decided(request, actor, approved=False)
+    if request.request_type == FINANCE_DELEGATION_CHANGE:
+        DelegationPolicy.objects.filter(
+            pk=request.payload.get("policy_id"), state="PROPOSED"
+        ).update(state="REJECTED")
+    if request.request_type == GRADE_SCALE_CHANGE:
+        from apps.education import services as education_services
+
+        education_services.scale_proposal_closed(request)
     if request.request_type in (CHILD_ADMISSION, CHILD_EXIT):
         from apps.children import services as child_services
 
@@ -936,6 +1096,33 @@ def _execute_child_change(request, approver):
     child_services.apply_approved_change(request, approver)
 
 
+def _execute_delegation_change(request, approver):
+    policy = DelegationPolicy.objects.select_for_update().get(pk=request.payload["policy_id"])
+    old = DelegationPolicy.objects.filter(state="ACTIVE").first()
+    if old is not None:
+        old.state = "SUPERSEDED"
+        old.save(update_fields=["state"])
+    policy.state = "ACTIVE"
+    policy.ratified_by = approver
+    policy.ratified_at = timezone.now()
+    policy.ratified_authority = _authority(approver)
+    policy.save()
+    audit(
+        audit_events.FINANCE_DELEGATION_ACTIVATED,
+        actor=approver,
+        object_type="approvals.DelegationPolicy",
+        object_id=policy.pk,
+        metadata={
+            "version": policy.version_number,
+            "tier1_max": policy.tier1_max,
+            "tier2_max": policy.tier2_max,
+            "tier3_max": policy.tier3_max,
+            "request_number": request.request_number,
+            "proposed_by": request.requester.username,
+        },
+    )
+
+
 def _execute_tzs_change(request, approver):
     policy = TzsLimitPolicy.objects.select_for_update().get(pk=request.payload["policy_id"])
     old = TzsLimitPolicy.objects.filter(state="ACTIVE").first()
@@ -946,6 +1133,7 @@ def _execute_tzs_change(request, approver):
     policy.is_ratified = True
     policy.ratified_by = approver
     policy.ratified_at = timezone.now()
+    policy.ratified_authority = _authority(approver)
     policy.save()
     audit(
         audit_events.TZS_POLICY_ACTIVATED,
@@ -961,6 +1149,8 @@ def _execute_tzs_change(request, approver):
             "version": policy.version_number,
             "request_number": request.request_number,
             "proposed_by": request.requester.username,
+            "authority": policy.ratified_authority,
+            "decision_date": policy.ratified_at.date().isoformat(),
         },
     )
 
@@ -1022,6 +1212,15 @@ def request_role_grant(
 
 
 # --- Board representative (D-098) ----------------------------------------------------
+
+
+def _authority(user) -> str:
+    """The capacity in which a limits/route proposal was ratified: the Board or the ED."""
+    if _holds(user, BOARD):
+        return "BOARD"
+    if _holds(user, ED):
+        return "EXECUTIVE_DIRECTOR"
+    return ""
 
 
 def _holds(user, code):
@@ -1222,6 +1421,42 @@ def request_child_change(actor, *, child, kind, target_status, effective_date, r
 
 
 @transaction.atomic
+def request_termination(actor, *, employee, reason_label, end_date, note, payload):
+    """Raise and submit an employer-initiated termination. Called by apps.hr."""
+    request = ApprovalRequest(
+        request_type=EMPLOYMENT_TERMINATION,
+        title=f"End employment: {employee.number}"[:200],
+        description=note,
+        requester=actor,
+        department_id=employee.department_id,
+        payload={**payload, "reason": reason_label, "end_date": end_date.isoformat()},
+    )
+    request.save()
+    _log(request, "CREATE", actor, "", step=0)
+    _audit(audit_events.APPROVAL_CREATED, actor, request, "")
+    _submit_locked(actor, request)
+    return request
+
+
+@transaction.atomic
+def request_leave(actor, *, employee, title, description, payload):
+    """Raise and submit a leave request. Called by apps.hr, which has validated the content."""
+    request = ApprovalRequest(
+        request_type=LEAVE_REQUEST,
+        title=title[:200],
+        description=description,
+        requester=actor,
+        department_id=employee.department_id,
+        payload=payload,
+    )
+    request.save()
+    _log(request, "CREATE", actor, "", step=0)
+    _audit(audit_events.APPROVAL_CREATED, actor, request, "")
+    _submit_locked(actor, request)
+    return request
+
+
+@transaction.atomic
 def request_finance_payment(actor, *, title, description, amount_tzs, kind, payload):
     """Raise and submit a payment, transfer or reversal for approval. Called by apps.finance,
     which has already validated the content. The route comes from the requester's department
@@ -1297,6 +1532,73 @@ def propose_tzs_limits(actor, *, low_max, medium_max, always_high, reason) -> Ap
     request.save()
     policy.request = request
     policy.save(update_fields=["request"])
+    _log(request, "CREATE", actor, "", step=0)
+    _audit(audit_events.APPROVAL_CREATED, actor, request, "")
+    _submit_locked(actor, request)
+    return request
+
+
+@transaction.atomic
+def propose_finance_delegation(actor, *, tier1_max, tier2_max, tier3_max, reason):
+    """Put a payment delegation structure to the Board. Nothing changes until it decides."""
+    reason = (reason or "").strip()
+    if not reason:
+        _invalid("reason", "Say why.")
+    try:
+        t1, t2, t3 = int(tier1_max), int(tier2_max), int(tier3_max)
+    except (TypeError, ValueError):
+        _invalid("tier1_max", "Enter whole numbers of shillings.")
+    if t1 < 0 or not (t1 < t2 < t3 <= MAX_AMOUNT):
+        _invalid("tier2_max", "Each limit must be higher than the one before.")
+    if DelegationPolicy.objects.filter(state="PROPOSED").exists():
+        raise StateConflict("A delegation proposal is already waiting for the Board.")
+    last = DelegationPolicy.objects.order_by("-version_number").first()
+    policy = DelegationPolicy.objects.create(
+        version_number=(last.version_number + 1) if last else 1,
+        state="PROPOSED",
+        tier1_max=t1,
+        tier2_max=t2,
+        tier3_max=t3,
+        reason=reason[:500],
+        created_by=actor,
+    )
+    request = ApprovalRequest(
+        request_type=FINANCE_DELEGATION_CHANGE,
+        title=f"Payment approval structure, version {policy.version_number}",
+        description=reason,
+        requester=actor,
+        department_id=actor.department_id,
+        payload={"policy_id": str(policy.pk), "tier1_max": t1, "tier2_max": t2, "tier3_max": t3},
+    )
+    request.save()
+    policy.request = request
+    policy.save(update_fields=["request"])
+    _log(request, "CREATE", actor, "", step=0)
+    _audit(audit_events.APPROVAL_CREATED, actor, request, "")
+    _submit_locked(actor, request)
+    return request
+
+
+@transaction.atomic
+def request_grade_scale_change(actor, *, scale, reason):
+    """Ask the Executive Director to make a proposed grading scale the active one (D-149).
+    Called by apps.education, which has already stored the proposed scale."""
+    request = ApprovalRequest(
+        request_type=GRADE_SCALE_CHANGE,
+        title=f"Grading scale: {scale.name}, version {scale.version_number}",
+        description=reason or "First grading scale for the Home.",
+        requester=actor,
+        department_id=actor.department_id,
+        payload={
+            "scale_id": str(scale.pk),
+            "scale_name": scale.name,
+            "version": scale.version_number,
+            "grades": [
+                f"{b.grade} from {b.min_percent}%" for b in scale.bands.order_by("-min_percent")
+            ],
+        },
+    )
+    request.save()
     _log(request, "CREATE", actor, "", step=0)
     _audit(audit_events.APPROVAL_CREATED, actor, request, "")
     _submit_locked(actor, request)

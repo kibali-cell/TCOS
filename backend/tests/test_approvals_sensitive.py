@@ -316,3 +316,33 @@ def test_hosting_region_is_shown_when_set(org, settings):
     settings.TCOS_HOSTING_REGION = "Kenya (Nairobi)"
     review = org["ec"].get("/api/v1/rbac/access-review/").json()
     assert review["hosting"]["region"] == "Kenya (Nairobi)"
+
+
+def test_the_approving_authority_and_date_are_recorded_for_the_board(org):
+    request = propose(org["ac"]).json()
+    post(org["bc"], url("requests", request["id"], "approve"), {"password": PASSWORD})
+    active = org["ac"].get(url("tzs-limits")).json()["active"]
+    assert active["ratified_authority"] == "BOARD" and active["ratified_at"]
+    assert (active["low_max"], active["medium_max"]) == (300_000, 3_000_000)
+    meta = AuditEvent.objects.get(event_type="TZS_POLICY_ACTIVATED").metadata
+    assert meta["authority"] == "BOARD" and meta["decision_date"]
+
+
+def test_the_executive_director_may_also_ratify_limits_and_is_recorded_as_such(org):
+    request = propose(org["ac"]).json()  # an administrator proposes
+    assert (
+        post(
+            org["ec"], url("requests", request["id"], "approve"), {"password": PASSWORD}
+        ).status_code
+        == 200
+    )
+    active = org["ac"].get(url("tzs-limits")).json()["active"]
+    assert active["is_ratified"] and active["ratified_authority"] == "EXECUTIVE_DIRECTOR"
+    assert active["ratified_by"]["name"] == org["ed"].full_name
+
+
+def test_unapproved_limits_are_never_active_and_payments_stay_high_risk(org):
+    propose(org["ac"])
+    view = org["ac"].get(url("tzs-limits")).json()
+    assert view["active"]["is_ratified"] is False and view["pending"] is not None
+    assert view["active"]["ratified_authority"] == ""

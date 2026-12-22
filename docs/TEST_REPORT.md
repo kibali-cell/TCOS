@@ -689,3 +689,20 @@ Found and fixed: the offline tests' sign-in helper treated the sign-in page's ow
 * `ruff check`, `ruff format --check` clean; `makemigrations --check` clean; migrate forward, `finance` to zero, `education` to 0002, `rbac` to 0006, forward again on an empty database.
 * Frontend: Vitest 175 passed (education 4, finance 4 new); `tsc --noEmit` and oxlint clean; Playwright 78 passed; offline 10 passed. `App.test.tsx` now uses Project Management as the "not yet available" example.
 * Note for readers of the tests: the test suite treats TZS limits as ratified in memory unless a test is marked `unratified_limits` (Slice 11); the finance test for the provisional rule is marked that way.
+
+## Owner approval decisions (2026-12-20)
+
+* Backend: 1045 passed, 1 skipped (no ClamAV daemon). New tests: income verification, grade-scale approval, delegation tiers, out-of-budget, Board-only activation, Finance Approver role. A flaky one-byte check in `test_file_encryption` was fixed (a random byte could appear in the ciphertext).
+* Frontend: Vitest 177 passed; tsc and oxlint clean. Playwright 78 passed; offline 10 passed.
+* Migrations: rbac 0008, approvals 0005, education 0005 forward/back/forward on an empty database; `makemigrations --check` clean.
+
+## Slice 17: Human Resources (2026-12-21)
+
+* Backend: 1066 passed, 1 skipped (no ClamAV daemon). New file `tests/test_slice17.py` (21 tests): permissions for every non-HR role, two tiers, audit without values, leave routing/self-approval/balances/rejection/cancel, validation, no-delete trigger, documents.
+* Frontend: Vitest 181 passed; tsc and oxlint clean. Playwright 78 passed; offline 10 passed.
+* ruff format/check clean; `makemigrations --check` clean; hr migrations 0001/0002 forward, back to zero, forward on an empty database.
+
+## Governance decisions of 2026-12-21
+
+* Backend 1076 passed, 1 skipped (no ClamAV daemon). New: termination approval (ED; Board representative route for the ED; rejection; direct endings), leave cycles and calendar-day counting, statutory floor, TZS approving authority/date, tests that unratified limits stay inactive.
+* Vitest 183 passed; tsc, oxlint clean; Playwright 78 + offline 10; migrations (hr 0003, approvals 0006) back/forward on an empty database; `makemigrations --check` clean; ruff clean.

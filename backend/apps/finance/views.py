@@ -85,8 +85,11 @@ class IncomeView(_View):
     def post(self, request):
         data = s.IncomeInput(data=request.data)
         data.is_valid(raise_exception=True)
-        entry = services.record_income(request.user, data.validated_data)
-        return Response(s.entry(entry), status=status.HTTP_201_CREATED)
+        req = services.request_income(request.user, data.validated_data)
+        return Response(
+            {"request_id": str(req.pk), "request_number": req.request_number},
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class PaymentView(_View):

@@ -167,6 +167,8 @@ def grade_scale(g) -> dict:
         "name": g.name,
         "version_number": g.version_number,
         "is_active": g.is_active,
+        "state": g.state,
+        "state_label": g.get_state_display(),
         "reason": g.reason,
         "created_at": g.created_at.isoformat(),
         "bands": [

@@ -19,7 +19,7 @@ from apps.rbac.permissions import RBACPermission, request_access
 
 from . import limits, services
 from . import serializers as s
-from .models import ApprovalRequest, Notification, TzsLimitPolicy
+from .models import ApprovalRequest, DelegationPolicy, Notification, TzsLimitPolicy
 
 APPROVALS_ACTIONS = {"get": "VIEW", "post": "CREATE", "patch": "CREATE"}
 
@@ -336,5 +336,43 @@ class TzsProposeView(APIView):
         data = s.TzsProposalSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         row = services.propose_tzs_limits(request.user, **data.validated_data)
+        fresh = ApprovalRequest.objects.get(pk=row.pk)
+        return Response(s.request_detail(fresh, request.user), status=status.HTTP_201_CREATED)
+
+
+class DelegationView(_ApprovalsView):
+    """Who approves a payment, by amount: the structure in force (if the Board has ratified
+    one), the history, and any proposal waiting for the Board (D-148)."""
+
+    def get(self, request):
+        rows = list(DelegationPolicy.objects.select_related("ratified_by"))
+        active = next((p for p in rows if p.state == "ACTIVE"), None)
+        pending = next((p for p in rows if p.state == "PROPOSED"), None)
+        access = request_access(request).get(("administration", "EDIT"))
+        return Response(
+            {
+                "active": s.delegation_payload(active) if active else None,
+                "pending": s.delegation_payload(pending) if pending else None,
+                "history": [s.delegation_payload(p) for p in rows],
+                "can_propose": bool(access and access.everything),
+                "explanation": (
+                    "Until the Board ratifies a structure, payments follow the department's "
+                    "approval chain (or the Executive Director) and are all high risk."
+                ),
+            }
+        )
+
+
+class DelegationProposeView(APIView):
+    """Propose a structure. Needs ``administration.EDIT``; only the Board can make it active."""
+
+    permission_classes = [RBACPermission]
+    rbac_module = "administration"
+    rbac_actions = {"post": "EDIT"}
+
+    def post(self, request):
+        data = s.DelegationProposalSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        row = services.propose_finance_delegation(request.user, **data.validated_data)
         fresh = ApprovalRequest.objects.get(pk=row.pk)
         return Response(s.request_detail(fresh, request.user), status=status.HTTP_201_CREATED)

@@ -10,6 +10,7 @@ from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.exceptions import ValidationError as ApiValidationError
 
+from apps.approvals import services as approvals
 from apps.audit import events
 from apps.audit.service import record as audit
 from apps.children.models import Child
@@ -196,7 +197,7 @@ def end_enrolment(actor, enrolment_id, *, status, ended_on, reason) -> Enrolment
 
 
 def active_scale():
-    return GradeScale.objects.filter(is_active=True).first()
+    return GradeScale.objects.filter(is_active=True, state="ACTIVE").first()
 
 
 def grade_for(scale, percent):
@@ -247,9 +248,10 @@ def add_assessment(actor, child_id, data) -> Assessment:
 
 
 @transaction.atomic
-def create_grade_scale(actor, *, name, reason, bands) -> GradeScale:
-    """A new version of the scale, made active. Old versions and every grade already given
-    stay exactly as they were."""
+def propose_grade_scale(actor, *, name, reason, bands):
+    """Propose a new version of the scale. It does not become active until the Executive
+    Director approves it (D-149); the proposer cannot approve their own proposal. Earlier
+    versions and every grade already given stay exactly as they were."""
     _need(actor, "EDIT")
     name = _clean(name, "name", maximum=80)
     if not (2 <= len(bands) <= 15):
@@ -267,29 +269,62 @@ def create_grade_scale(actor, *, name, reason, bands) -> GradeScale:
         _invalid("bands", "The lowest grade must start at 0%, so every score gets a grade.")
     if starts[-1] > 100:
         _invalid("bands", "A grade cannot start above 100%.")
+    if GradeScale.objects.filter(state="PROPOSED").exists():
+        _invalid("bands", "A grading scale is already waiting for approval.")
     last = GradeScale.objects.select_for_update().order_by("-version_number").first()
-    GradeScale.objects.filter(is_active=True).update(is_active=False)
+    active = active_scale()
     scale = GradeScale.objects.create(
         name=name,
         version_number=(last.version_number + 1) if last else 1,
-        is_active=True,
-        reason=_clean(reason, "reason", maximum=300, required=last is not None),
+        is_active=False,
+        state="PROPOSED",
+        reason=_clean(reason, "reason", maximum=300, required=active is not None),
         created_by=actor,
     )
     for grade, start, meaning in cleaned:
         GradeBand.objects.create(scale=scale, grade=grade, min_percent=start, meaning=meaning)
+    request = approvals.request_grade_scale_change(actor, scale=scale, reason=scale.reason)
     audit(
         events.EDUCATION_GRADE_SCALE_CHANGED,
         actor=actor,
         object_type="education.GradeScale",
         object_id=scale.pk,
         metadata={
+            "action": "proposed",
             "version": scale.version_number,
-            "replaced": str(last.pk) if last else None,
+            "request_number": request.request_number,
             "grades": len(cleaned),
         },
     )
-    return scale
+    return scale, request
+
+
+def apply_grade_scale(request, approver):
+    """Called by the Approval Centre when the Executive Director approves."""
+    scale = GradeScale.objects.select_for_update().get(pk=request.payload["scale_id"])
+    GradeScale.objects.filter(is_active=True).update(is_active=False, state="SUPERSEDED")
+    scale.is_active = True
+    scale.state = "ACTIVE"
+    scale.save(update_fields=["is_active", "state"])
+    audit(
+        events.EDUCATION_GRADE_SCALE_CHANGED,
+        actor=approver,
+        object_type="education.GradeScale",
+        object_id=scale.pk,
+        metadata={
+            "action": "activated",
+            "version": scale.version_number,
+            "request_number": request.request_number,
+            "proposed_by": request.requester.username,
+        },
+    )
+
+
+def scale_proposal_closed(request):
+    """The proposal was rejected or withdrawn: keep it for the record, never active."""
+    GradeScale.objects.filter(pk=request.payload.get("scale_id"), state="PROPOSED").update(
+        state="REJECTED"
+    )
 
 
 @transaction.atomic

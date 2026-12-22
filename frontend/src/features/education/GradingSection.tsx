@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 
 import { api } from '../../lib/api'
 import { formatDate } from '../../lib/format'
@@ -14,7 +15,13 @@ interface Row {
 }
 const BLANK: Row = { grade: '', min_percent: '', meaning: '' }
 
-function NewScale({ current, onDone }: { current: GradeScale | undefined; onDone: () => void }) {
+function NewScale({
+  current,
+  onDone,
+}: {
+  current: GradeScale | undefined
+  onDone: (sent: { id: string; number: string } | null) => void
+}) {
   const [name, setName] = useState(current?.name ?? '')
   const [reason, setReason] = useState('')
   const [rows, setRows] = useState<Row[]>(
@@ -30,8 +37,11 @@ function NewScale({ current, onDone }: { current: GradeScale | undefined; onDone
     setBusy(true)
     setError(null)
     try {
-      await api('/education/grade-scales/', { method: 'POST', body: { name, reason, bands: rows } })
-      onDone()
+      const made = await api<{ request_id?: string; request_number?: string }>(
+        '/education/grade-scales/',
+        { method: 'POST', body: { name, reason, bands: rows } },
+      )
+      onDone(made.request_id ? { id: made.request_id, number: made.request_number ?? '' } : null)
     } catch (e) {
       setError(describeError(e))
     } finally {
@@ -44,7 +54,8 @@ function NewScale({ current, onDone }: { current: GradeScale | undefined; onDone
       <h3>{current ? 'Change the grading scale' : 'Set the grading scale'}</h3>
       <p className="muted small">
         Each grade starts at a percentage and lasts until the next grade starts. The lowest grade
-        must start at 0. Saving makes a new version; grades already given are not changed.
+        must start at 0. Saving sends the scale to the Executive Director for approval. It is not
+        used until approved, and grades already given are never changed.
       </p>
       <Field id="gs-name" label="Scale name">
         <input id="gs-name" value={name} onChange={(e) => setName(e.target.value)} required />
@@ -112,7 +123,7 @@ function NewScale({ current, onDone }: { current: GradeScale | undefined; onDone
         </p>
       )}
       <button type="submit" className="button primary" disabled={busy}>
-        Save grading scale
+        Send for approval
       </button>
     </form>
   )
@@ -123,6 +134,7 @@ export function GradingSection() {
   const [scales, setScales] = useState<GradeScale[] | null>(null)
   const [kinds, setKinds] = useState<AssessmentType[]>([])
   const [editing, setEditing] = useState(false)
+  const [sent, setSent] = useState<{ id: string; number: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(() => {
@@ -136,7 +148,8 @@ export function GradingSection() {
   useEffect(load, [load])
 
   const active = scales?.find((s) => s.is_active)
-  const earlier = scales?.filter((s) => !s.is_active) ?? []
+  const pending = scales?.find((s) => s.state === 'PROPOSED')
+  const earlier = scales?.filter((s) => !s.is_active && s.state !== 'PROPOSED') ?? []
 
   return (
     <section aria-labelledby="grd-h">
@@ -163,6 +176,19 @@ export function GradingSection() {
           </ul>
         </div>
       )}
+      {sent && (
+        <p role="status" className="card">
+          Sent to the Executive Director as {sent.number}. The scale is not in use until it is
+          approved. <Link to={`/approvals/${sent.id}`}>Open the request</Link>
+        </p>
+      )}
+      {pending && (
+        <div className="card">
+          <strong>Waiting for approval:</strong> {pending.name} · version {pending.version_number}.
+          The current scale stays in use until the Executive Director approves.{' '}
+          <Link to="/approvals">Approval Centre</Link>
+        </div>
+      )}
       {earlier.length > 0 && (
         <details className="card">
           <summary>Earlier scales ({earlier.length})</summary>
@@ -171,13 +197,14 @@ export function GradingSection() {
               <strong>
                 {s.name} v{s.version_number}
               </strong>{' '}
-              (from {formatDate(s.created_at)}):{' '}
+              (from {formatDate(s.created_at)}
+              {s.state === 'REJECTED' ? ', not approved' : ''}):{' '}
               {s.bands.map((b) => `${b.grade} ${b.min_percent}%`).join(', ')}
             </p>
           ))}
         </details>
       )}
-      {can('education', 'EDIT') && !editing && (
+      {can('education', 'EDIT') && !editing && !pending && (
         <p>
           <button type="button" className="button" onClick={() => setEditing(true)}>
             {active ? 'Change the grading scale' : 'Set the grading scale'}
@@ -187,8 +214,9 @@ export function GradingSection() {
       {editing && (
         <NewScale
           current={active}
-          onDone={() => {
+          onDone={(made) => {
             setEditing(false)
+            setSent(made)
             load()
           }}
         />

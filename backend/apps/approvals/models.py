@@ -24,6 +24,13 @@ CHILD_EXIT = "CHILD_EXIT"
 # Slice 16: a payment, transfer or reversal. Not a "system" type: its risk comes from the TZS
 # policy (like GENERAL) and its route from the Finance department's approval chain.
 FINANCE_PAYMENT = "FINANCE_PAYMENT"
+FINANCE_DELEGATION_CHANGE = "FINANCE_DELEGATION_CHANGE"  # D-148: the Board decides
+GRADE_SCALE_CHANGE = "GRADE_SCALE_CHANGE"  # D-149: the Executive Director decides
+# Slice 17: leave. Not a system type: no amount, so LOW risk; routed to the employee's head.
+LEAVE_REQUEST = "LEAVE_REQUEST"
+# D-157: employer-initiated termination; the Executive Director decides (the Board's designated
+# representative when the employee is the Executive Director).
+EMPLOYMENT_TERMINATION = "EMPLOYMENT_TERMINATION"
 SYSTEM_TYPES = (
     ROLE_GRANT,
     TZS_LIMITS_CHANGE,
@@ -31,6 +38,9 @@ SYSTEM_TYPES = (
     TWO_FACTOR_RESET,
     CHILD_ADMISSION,
     CHILD_EXIT,
+    FINANCE_DELEGATION_CHANGE,
+    GRADE_SCALE_CHANGE,
+    EMPLOYMENT_TERMINATION,
 )
 
 STATUSES = ("DRAFT", "SUBMITTED", "UNDER_REVIEW", "APPROVED", "REJECTED", "CANCELLED")
@@ -248,6 +258,8 @@ class TzsLimitPolicy(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
     ratified_at = models.DateTimeField(null=True, blank=True)
+    # Which authority decided: EXECUTIVE_DIRECTOR or BOARD (D-156).
+    ratified_authority = models.CharField(max_length=20, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
@@ -272,3 +284,65 @@ class TzsLimitPolicy(models.Model):
 
     def __str__(self):
         return f"TZS limits v{self.version_number}"
+
+
+class DelegationPolicy(models.Model):
+    """Who approves a payment, by amount (D-148). One ACTIVE row at a time; every version kept.
+
+    Tiers: up to ``tier1_max`` the Department Head; up to ``tier2_max`` the Department Head and
+    a Finance Approver; up to ``tier3_max`` the Executive Director and a Finance Approver; above
+    that the Board. Only a Board decision (an approved ``FINANCE_DELEGATION_CHANGE``) makes a
+    version ACTIVE. While none is active, payments use the department chain, falling back to
+    the Executive Director, and are all HIGH risk.
+    """
+
+    SYNC_POLICY = ONLINE_ONLY
+
+    class State(models.TextChoices):
+        ACTIVE = "ACTIVE", "In force"
+        SUPERSEDED = "SUPERSEDED", "Replaced"
+        PROPOSED = "PROPOSED", "Awaiting Board decision"
+        REJECTED = "REJECTED", "Not approved"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    version_number = models.PositiveIntegerField(unique=True)
+    state = models.CharField(max_length=12, choices=State.choices)
+    tier1_max = models.BigIntegerField()
+    tier2_max = models.BigIntegerField()
+    tier3_max = models.BigIntegerField()
+    reason = models.CharField(max_length=500, blank=True)
+    request = models.ForeignKey(
+        ApprovalRequest, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    ratified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    ratified_at = models.DateTimeField(null=True, blank=True)
+    # Which authority decided: EXECUTIVE_DIRECTOR or BOARD (D-156).
+    ratified_authority = models.CharField(max_length=20, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-version_number"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["state"], condition=Q(state="ACTIVE"), name="one_active_delegation"
+            ),
+            models.CheckConstraint(
+                condition=Q(tier1_max__gte=0)
+                & Q(tier2_max__gt=F("tier1_max"))
+                & Q(tier3_max__gt=F("tier2_max")),
+                name="delegation_tiers_ordered",
+            ),
+            models.CheckConstraint(
+                condition=~Q(state="ACTIVE")
+                | (Q(ratified_at__isnull=False) & Q(ratified_by__isnull=False)),
+                name="delegation_active_has_ratifier",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Finance delegation v{self.version_number}"

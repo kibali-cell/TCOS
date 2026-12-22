@@ -42,6 +42,8 @@ class PaymentInput(serializers.Serializer):
     description = serializers.CharField(max_length=300)
     payee = serializers.CharField(max_length=160, required=False, allow_blank=True)
     reference = serializers.CharField(max_length=80, required=False, allow_blank=True)
+    out_of_budget = serializers.BooleanField(required=False, default=False)
+    budget_note = serializers.CharField(max_length=300, required=False, allow_blank=True)
 
 
 class ReverseInput(serializers.Serializer):

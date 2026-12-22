@@ -102,10 +102,10 @@ def test_the_catalogue_lists_every_module_action_and_scope(staff):
     assert body["scopes"] == ["ALL", "DEPARTMENT", "OWN", "ASSIGNED"]
 
 
-def test_all_thirteen_seeded_roles_are_listed_with_holder_counts(staff):
+def test_all_fourteen_seeded_roles_are_listed_with_holder_counts(staff):
     _admin, client = staff("ADMINISTRATOR")
     rows = client.get(LIST).json()["results"]
     assert {r["code"] for r in rows} == set(ROLE_CODES)
     assert next(r for r in rows if r["code"] == "ADMINISTRATOR")["holders"] == 1
     assert all(r["is_system"] for r in rows)
-    assert Role.objects.count() == 13
+    assert Role.objects.count() == 14

@@ -12,6 +12,7 @@ from .constants import (
     ACTIONS,
     ADMINISTRATOR_ROLE,
     AUDITOR_ROLE,
+    FINANCE_APPROVER_ROLE,
     MODULE_CODES,
     MODULES,
     SAFEGUARDING_LEAD_ROLE,
@@ -48,6 +49,12 @@ ROLES = (
         "Owns the safeguarding register and decides who may see restricted case notes (D-126).",
     ),
     (
+        FINANCE_APPROVER_ROLE,
+        "Finance Approver",
+        "Decides the finance step of payments and verifies income. Reads finance; cannot "
+        "record or request money (D-147).",
+    ),
+    (
         AUDITOR_ROLE,
         "Independent Auditor",
         "Formally appointed by the Board. Reads the audit log and reviews held changes and "
@@ -57,6 +64,7 @@ ROLES = (
 
 _APPROVER_ROLES = {
     SAFEGUARDING_LEAD_ROLE,
+    FINANCE_APPROVER_ROLE,
     AUDITOR_ROLE,  # gives the verification of reference figures; assigned requests only
     "BOARD_MEMBER",
     "EXECUTIVE_DIRECTOR",
@@ -126,6 +134,9 @@ _GRANTS = {
         ("safeguarding", "VIEW CREATE EDIT APPROVE", "ALL"),
         ("social_welfare", "VIEW", "ALL"),
         ("children", "VIEW", "ALL"),
+    ],
+    FINANCE_APPROVER_ROLE: [
+        ("finance", "VIEW", "ALL"),
     ],
     "FINANCE_OFFICER": [
         ("finance", "VIEW CREATE EDIT EXPORT", "ALL"),

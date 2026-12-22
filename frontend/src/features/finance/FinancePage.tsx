@@ -81,8 +81,9 @@ export function FinancePage() {
       )}
       {sent && (
         <div className="notice" role="status">
-          Sent for approval as {sent.number}.{' '}
-          <Link to={`/approvals/${sent.id}`}>Open the request</Link>
+          Sent as {sent.number}. Nothing is posted until it is approved.{' '}
+          <Link to={`/approvals/${sent.id}`}>Open the request</Link> to attach the receipt or bank
+          statement (income cannot be confirmed without it).
         </div>
       )}
 
@@ -205,9 +206,9 @@ export function FinancePage() {
         <section aria-labelledby="rec-h">
           <h2 id="rec-h">Record money</h2>
           <PostForm
-            title="Record income received"
+            title="Record income received (needs verification)"
             path="/finance/income/"
-            button="Record income"
+            button="Send for verification"
             initial={{
               entry_date: today(),
               account: '',
@@ -218,7 +219,7 @@ export function FinancePage() {
               reference: '',
             }}
             build={(v) => ({ ...v, amount_tzs: Number(v.amount_tzs) })}
-            onDone={load}
+            onDone={sentRequest}
           >
             {(v, set) => (
               <>
@@ -318,9 +319,13 @@ export function FinancePage() {
               description: '',
               payee: '',
               reference: '',
+              out_of_budget: '',
+              budget_note: '',
             }}
             build={(v) => ({
               ...v,
+              out_of_budget: v.out_of_budget === 'yes',
+              budget_note: v.out_of_budget === 'yes' ? v.budget_note : '',
               amount_tzs: Number(v.amount_tzs),
               to_account: mode === 'TRANSFER' ? v.to_account : null,
               category: mode === 'EXPENSE' ? v.category : null,
@@ -388,6 +393,24 @@ export function FinancePage() {
                 </Field>
                 {mode === 'EXPENSE' && (
                   <>
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={v.out_of_budget === 'yes'}
+                        onChange={(e) => set('out_of_budget', e.target.checked ? 'yes' : '')}
+                      />{' '}
+                      This is outside the approved budget (it will be escalated)
+                    </label>
+                    {v.out_of_budget === 'yes' && (
+                      <Field id="pay-budget-note" label="Why it is outside the budget">
+                        <input
+                          id="pay-budget-note"
+                          value={v.budget_note}
+                          onChange={(e) => set('budget_note', e.target.value)}
+                          required
+                        />
+                      </Field>
+                    )}
                     <Field id="pay-payee" label="Paid to (optional)">
                       <input
                         id="pay-payee"

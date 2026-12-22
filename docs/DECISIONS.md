@@ -618,7 +618,7 @@ Amounts are whole Tanzanian shillings (integers). Ledger entries cannot be chang
 ### D-142 Money out goes through the Approval Centre
 Expenses, transfers between accounts and reversals are requests (type `FINANCE_PAYMENT`) and post to the ledger only when approved. The route is the requester's department approval chain, falling back to the Executive Director when none is set. The risk tier comes from the TZS policy exactly like a general request: **every payment is HIGH risk until the Board or Executive Director has ratified the limits** (D-020, D-066, Slice 11), and categories marked as payroll are always HIGH once the policy lists payroll. A HIGH decision needs the approver's password again. Nobody approves their own request. The ledger records who requested and who approved.
 
-### D-143 Income is recorded directly
+### D-143 Income is recorded directly (SUPERSEDED by D-150)
 The Finance Officer records money received straight into the ledger (audited, never edited, reversible only by approval). Reasoning: income does not spend money. **Owner may instead want income also approved** (a second person confirming receipts is a good control against hidden theft); that is a small change.
 
 ### D-144 Who sees finance
@@ -629,3 +629,55 @@ Opening balances are typed in by the Finance Officer when an account is added; t
 
 ### D-146 Not built (open)
 Budgets and budget-versus-actual, bank reconciliation, payroll (belongs with HR), donor ledgers and restricted funds (Donors), purchase orders (Procurement), multi-currency, offline entry of financial transactions (will arrive as pending when built, rule 14), VAT or tax reports, audited financial statements (balance sheet, cash-flow).
+
+
+## Owner approval decisions of 2026-12-20 (D-147 to D-150)
+
+### D-147 Finance Approver role
+New role `FINANCE_APPROVER`: finance VIEW (all) plus the standard approver rights (approvals VIEW/APPROVE/REJECT on requests assigned to them). It cannot record income or request payments. Added by migration rbac 0008 (reversible). Nobody is assigned to it yet.
+
+### D-148 Payment approval route (provisional until the Board ratifies)
+Proposed structure, for the Board: up to TZS 200,000 Head of department; 200,001 to 2,000,000 Head and Finance Approver; 2,000,001 to 10,000,000 Executive Director and Finance Approver; above 10,000,000 the Board. Stored as a `DelegationPolicy`. **Proposing does not activate it.** Only a Board Member can approve the proposal (the Executive Director cannot). Until a structure is active, payments keep the existing route (department chain, Executive Director fallback) and the existing high-risk rules. Nobody approves their own request. **Out-of-budget** spending moves up one level; because no budget module exists yet, the requester declares it (with a required note), which is a limitation. Screen: Approval Centre > Payment approval route.
+
+### D-149 TZS limits and grading scales
+* TZS limits: unchanged mechanism (D-066). All payments stay high risk until ratified; a proposal activates nothing; the approver re-enters their password. Note: under D-066 the Executive Director or the Board can ratify today. If the owner wants only the Board, say so and it is a small change.
+* Grading scales (replaces the open point in D-140): the Education Officer *proposes*; the scale is `PROPOSED` and unused until the Executive Director approves it (the proposer cannot). Rejected scales never become active. One open proposal at a time. Earlier versions and the grades already given are never altered. The first scale also needs approval.
+
+### D-150 Income must be independently verified
+Recording income now creates an approval request (`FINANCE_PAYMENT`, kind income). It is not in the ledger or balance until a Finance Approver or the Executive Director, who is not the recorder, approves it, and the receipt or bank statement is attached to the request (approval is refused without it). Rejected income never posts.
+
+## Slice 17: Human Resources (decisions D-151 to D-155)
+
+Owner direction (2026-12-20/21): "Slice 17". The design below is the developer's proposal; D-121 (HR sees the staff directory and employment records, not the system user list) is applied.
+
+### D-151 Two tiers of employee information
+Basic record (name, number EMP-YYYY-NNNN, department, post, job title, type, dates, status, phone, email): `hr` VIEW. Personal tier (date of birth, national ID, address, next of kin, bank details) is a separate table and needs `hr` EDIT. So the Executive Director sees the directory but not the personal tier; Administrator, Finance, Welfare and the Auditor see nothing in HR. Opening the personal tier is audited every time; audit entries hold the employee number and field *names*, never values. Employees, personal rows and leave cannot be deleted (database trigger). HR documents attach to the employee (HR EDIT key only). The personal tier is permission-controlled but **not encrypted field-by-field in the database** (open point for the data-protection review).
+
+### D-152 Ending employment
+HR Officer ends employment with a last day and a reason; the record is kept and then read-only. Open leave must be settled first. **Open for the owner:** ending employment is a direct HR action here; the owner may want Executive Director approval.
+
+### D-153 Leave
+Leave types are configurable (seeded: Annual 28 days, Sick, Maternity, Paternity, Compassionate, Unpaid; the 28 days is a starting value for the Home to confirm, not legal advice). The server counts working days (Monday to Friday; public holidays are not known yet), refuses overlaps, leave before employment, leave across a year end and leave above the yearly entitlement. The HR Officer files leave on behalf of an employee; it becomes a `LEAVE_REQUEST` in the Approval Centre, routed to the head of the employee's department, escalating to the Executive Director when that head is the employee or the post is vacant. The employee can never decide their own leave, nor can the person who filed it. The reason stays in the HR record, not in the approval request. Rejected or cancelled leave gives the days back.
+
+### D-154 Linking an employee to a login
+Optional: HR types the system username to link an account (needed so the employee cannot approve their own leave). HR never sees the user list; only departments and posts names are offered for the form.
+
+### D-155 Not built (open)
+Payroll, staff self-service leave ("my leave"), public-holiday calendar, contracts workflow and renewals, performance reviews, staff training records, attendance/timesheets, leave carry-over, reports, offline use (HR is online only).
+
+## Additional governance decisions of 2026-12-21 (D-156 to D-160)
+
+### D-156 TZS limits: who may approve, and what is recorded
+D-066 stands: the Executive Director or a Board Member may approve the TZS limits; a proposer never approves their own proposal. Activation now records the approver, the **capacity** (`BOARD` or `EXECUTIVE_DIRECTOR`), the decision date and the approved limits (on the policy row and in the `TZS_POLICY_ACTIVATED` audit event); the same capacity is recorded for the payment approval route (Board only). Nothing unratified is active: the unratified default keeps every payment high risk, and the payment route keeps the department chain and Executive Director fallback until the Board ratifies a route.
+
+### D-157 Ending employment
+Employer-initiated endings (Dismissed, Redundancy, Other) are requested by HR with a written statement of the grounds and the fair procedure followed (at least 20 characters; documents can be attached to the request and the employee record). They take effect only when the Executive Director approves; if the employee is the Executive Director, only the Board's designated representative can decide it. If no representative is designated the request is refused, never passed to the Executive Director. The employee's own account can never decide it. Employment continues until approval; open leave is cancelled on approval; a rejection changes nothing and a new request may follow. Resignation, retirement, contract end and death are recorded directly by HR. Lawfulness and procedure are the employer's responsibility; the system records the process, it does not judge it.
+
+### D-158 Annual leave
+Annual leave is the statutory baseline of **28 paid calendar days per 12-month leave cycle** (counted from the employee's start-date anniversary), weekends and public holidays inside the leave included. The entitlement cannot be set below 28; a higher entitlement is allowed where the Home's approved staff policy provides one. The statutory type cannot be renamed, switched off or changed to working-day counting. Leave cannot cross a cycle boundary (split into two requests). Other leave types are still counted in working days. **The Home's staff policy is not yet confirmed**, so the configuration is provisional until it is.
+
+### D-159 Role assignments are not appointments until the Executive Director confirms them
+The system assigns nobody to the Finance Approver or HR Officer roles, and does not set department heads or reporting lines. Until the Executive Director confirms in writing (a) the named Finance Approver, (b) the named HR Officer, (c) the real departments and their heads, and (d) the reporting lines and delegated approval authority, any assignment made in the system is a set-up for testing and is not an approved appointment. See ADMIN_SETUP section 28.
+
+### D-160 Ratification outstanding
+The TZS limits and the financial approval route remain provisional until the Board and/or Executive Director (per D-066) approve them in the Approval Centre.

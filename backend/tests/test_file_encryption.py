@@ -36,7 +36,9 @@ def test_round_trip_at_chunk_boundaries(tmp_path, size):
     data = os.urandom(size)
     source.write_bytes(data)
     filecrypt.encrypt_file(source, target, "k" * 32)
-    assert target.read_bytes()[:4] == b"TCF1" and data[:32] not in target.read_bytes()
+    # A one-byte plaintext can occur in the ciphertext by chance, so only look for longer runs.
+    assert target.read_bytes()[:4] == b"TCF1"
+    assert size < 16 or data[:32] not in target.read_bytes()
     with filecrypt.open_decrypted(target, "k" * 32) as handle:
         assert handle.read() == data
 

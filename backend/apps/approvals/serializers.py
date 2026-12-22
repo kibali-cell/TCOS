@@ -7,7 +7,11 @@ from .models import (
     BOARD_REP_DESIGNATION,
     CHILD_ADMISSION,
     CHILD_EXIT,
+    EMPLOYMENT_TERMINATION,
+    FINANCE_DELEGATION_CHANGE,
     FINANCE_PAYMENT,
+    GRADE_SCALE_CHANGE,
+    LEAVE_REQUEST,
     OPEN_STATUSES,
     ROLE_GRANT,
     TWO_FACTOR_RESET,
@@ -22,7 +26,11 @@ TYPE_LABELS = {
     TWO_FACTOR_RESET: "Two-factor reset",
     CHILD_ADMISSION: "Child admission",
     CHILD_EXIT: "Child exit or reintegration",
-    FINANCE_PAYMENT: "Payment, transfer or reversal",
+    FINANCE_PAYMENT: "Payment, income, transfer or reversal",
+    LEAVE_REQUEST: "Leave request",
+    EMPLOYMENT_TERMINATION: "Employer-initiated termination",
+    FINANCE_DELEGATION_CHANGE: "Payment approval structure",
+    GRADE_SCALE_CHANGE: "Grading scale",
 }
 
 
@@ -79,6 +87,14 @@ class TzsProposalSerializer(serializers.Serializer):
     reason = serializers.CharField(max_length=500)
 
 
+class DelegationProposalSerializer(serializers.Serializer):
+    # The owner's proposed structure is the default (D-148): still only a proposal.
+    tier1_max = serializers.IntegerField(min_value=0, default=200_000)
+    tier2_max = serializers.IntegerField(min_value=1, default=2_000_000)
+    tier3_max = serializers.IntegerField(min_value=2, default=10_000_000)
+    reason = serializers.CharField(max_length=500)
+
+
 def _person(user):
     return {"id": str(user.pk), "name": user.full_name or user.username} if user else None
 
@@ -126,8 +142,40 @@ def _payload(request):
             "effective_date": data.get("effective_date"),
             "approver_kind": "Executive Director",
         }
+    if request.request_type == FINANCE_DELEGATION_CHANGE:
+        return {
+            "tier1_max": data.get("tier1_max"),
+            "tier2_max": data.get("tier2_max"),
+            "tier3_max": data.get("tier3_max"),
+            "approver_kind": "Board Member",
+        }
+    if request.request_type == GRADE_SCALE_CHANGE:
+        return {
+            "scale": data.get("scale_name"),
+            "version": data.get("version"),
+            "grades": data.get("grades", []),
+            "approver_kind": "Executive Director",
+        }
+    if request.request_type == EMPLOYMENT_TERMINATION:
+        return {
+            "employee": data.get("employee_name"),
+            "employee_number": data.get("employee_number"),
+            "reason": data.get("reason"),
+            "last_day": data.get("end_date"),
+        }
+    if request.request_type == LEAVE_REQUEST:
+        return {
+            "employee": data.get("employee_name"),
+            "employee_number": data.get("employee_number"),
+            "leave_type": data.get("leave_type"),
+            "from": data.get("start_date"),
+            "to": data.get("end_date"),
+            "working_days": data.get("days"),
+        }
     if request.request_type == FINANCE_PAYMENT:
         return {
+            "out_of_budget": data.get("out_of_budget"),
+            "budget_note": data.get("budget_note"),
             "what": data.get("what"),
             "from_account": data.get("account_name"),
             "to_account": data.get("to_account_name"),
@@ -254,6 +302,25 @@ def policy_payload(policy) -> dict:
         "is_ratified": policy.is_ratified,
         "ratified_by": _person(policy.ratified_by),
         "ratified_at": policy.ratified_at,
+        "ratified_authority": policy.ratified_authority,
+        "request_id": str(policy.request_id) if policy.request_id else None,
+        "created_at": policy.created_at,
+    }
+
+
+def delegation_payload(policy) -> dict:
+    return {
+        "id": str(policy.pk),
+        "version_number": policy.version_number,
+        "state": policy.state,
+        "state_label": policy.get_state_display(),
+        "tier1_max": policy.tier1_max,
+        "tier2_max": policy.tier2_max,
+        "tier3_max": policy.tier3_max,
+        "reason": policy.reason,
+        "ratified_by": _person(policy.ratified_by),
+        "ratified_at": policy.ratified_at,
+        "ratified_authority": policy.ratified_authority,
         "request_id": str(policy.request_id) if policy.request_id else None,
         "created_at": policy.created_at,
     }

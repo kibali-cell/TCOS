@@ -269,3 +269,31 @@ The Education Officer sets the Home's grading scale under Education > Grading: e
 4. Until the Board or Executive Director ratifies the TZS limits (Approval Centre > Limits), every payment is treated as high risk and the approver must re-enter their password. This is intended.
 5. The Finance Officer, Executive Director and Board Member can read finance; only the Finance Officer records and requests. Exports are logged.
 6. Use fictional figures for training; real financial data should wait for HTTPS and off-site backups.
+
+## 26. Approval decisions for finance and grading
+
+* **Finance Approver:** assign this role to the person(s) who verify income and co-approve mid-sized payments. Nobody holds it until you assign it.
+* **Income:** the Finance Officer sends income for verification, then opens the request and attaches the receipt or bank statement. A Finance Approver or the Executive Director (not the recorder) approves it; only then does it enter the ledger.
+* **Payment approval route:** Approval Centre > Payment approval route. An administrator proposes the TZS 200,000 / 2,000,000 / 10,000,000 structure; only a Board Member can activate it. Until then the old route and high-risk rule apply.
+* **Grading scale:** the Education Officer proposes; the Executive Director approves in the Approval Centre. The old scale stays in use meanwhile.
+
+## 27. Human Resources (Slice 17)
+
+* Give the HR Officer role to the person who keeps staff records. The Executive Director sees the staff directory but not personal details (ID, address, next of kin, bank).
+* Add each employee under Human Resources. Link the system username where the person has a login, so they can never approve their own leave.
+* Make sure every department has a head set (Administration > Organisation); leave goes to that head, and to the Executive Director when there is none.
+* Check the leave types and the 28-day annual starting value against the Home's policy and Tanzanian law before real use.
+* Real staff data must wait for the data-protection review.
+
+## 28. Confirmations needed before go-live (D-159, D-160)
+
+Do not treat any of these as an approved appointment until the Executive Director has confirmed it in writing:
+1. The named Finance Approver.
+2. The named HR Officer.
+3. The real departments and their heads (set in Administration > Organisation).
+4. Reporting lines and delegated approval authority.
+5. A designated Board representative (Administration > Board representatives), needed to decide an Executive Director's termination or two-factor reset.
+6. The Home's approved staff leave policy (annual entitlement above 28 days, if any).
+Then: the Board or the Executive Director approves the TZS limits and the Board approves the payment approval route in the Approval Centre.
+
+Ending employment: dismissal, redundancy or "other" needs the grounds and procedure written down and the Executive Director's approval. Annual leave is counted in calendar days; other leave types in working days.

@@ -143,3 +143,18 @@ No personal names, personal e-mails or personal accounts appear in code, configu
 **Done but untested:** visual check at 360/768/1280 and on a real phone; no new Playwright specs for education or finance; real receipt upload (policy tested only); the approval screens' display of the payment details was checked by the serializer only, not by eye.
 
 **Not done / open:** the Board has not been recorded as ratifying the TZS limits, so every payment is HIGH risk until it does (this is by design); budgets, bank reconciliation, payroll, donor funds, financial statements (D-146); offline financial entry; income approval (D-143, owner's choice); grade scale change approval (D-140); per-child medical grants for Department Heads (D-135); User Guide not yet updated for Slices 13 to 16; Safeguarding Lead (the manager) not yet assigned; real data still waits for the data-protection review, HTTPS and off-site backups.
+
+## Owner approval decisions (2026-12-20), D-147 to D-150
+
+Done and tested: Finance Approver role; income needs independent verification with evidence (recorder cannot verify; no evidence, no posting; rejected never posts); grading scales proposed then approved by the Executive Director (proposer cannot; rejected never active; history preserved); Payment approval route (delegation tiers, out-of-budget escalation, Board-only activation, proposing activates nothing); TZS limits still high risk until ratified.
+Partial / open: no budget module, so "out of budget" is declared by the requester; Board has not ratified the limits or the route (provisional); Executive Director can currently ratify TZS limits (D-149); no one is assigned the Finance Approver role yet; browser-level specs for these screens are unit tests only (Vitest), not Playwright.
+
+## Slice 17: Human Resources (2026-12-21)
+
+Done and tested: employee directory (number, search, filters), add/change basic details, personal tier (restricted, audited views, no values in audit), end employment with reason, no deletion (DB trigger), HR documents (HR key), leave types, leave requests with server-counted working days, overlap and balance checks, approval by the employee's department head (Executive Director escalation), self-approval blocked, balances. Screens: HR, Employee. 21 backend tests + 4 Vitest.
+Partial / not built: see D-155 (payroll, self-service leave, holidays, contracts, performance, training, attendance, carry-over, reports). Ending employment has no approval step (D-152). Personal tier not field-encrypted. No Playwright spec for HR screens. No staff are assigned to the HR roles on the live system yet.
+
+## Governance decisions of 2026-12-21 (D-156 to D-160)
+
+Done and tested: approving authority/date/limits recorded for TZS limits and the payment route; employer-initiated termination needs Executive Director approval (Board representative for the Executive Director; employee never decides own); statutory annual leave (28 calendar days per 12-month cycle, floor enforced, cycle boundary).
+Not done / open: Home's staff leave policy not confirmed (provisional); role assignments, department heads and reporting lines await the Executive Director's written confirmation (nothing is assigned); Board/ED ratification of limits and route outstanding; no designated Board representative recorded in the system yet (needed before an Executive Director termination could be decided); no Playwright spec for HR.
