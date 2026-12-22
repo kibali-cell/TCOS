@@ -681,3 +681,25 @@ The system assigns nobody to the Finance Approver or HR Officer roles, and does 
 
 ### D-160 Ratification outstanding
 The TZS limits and the financial approval route remain provisional until the Board and/or Executive Director (per D-066) approve them in the Approval Centre.
+
+## Slice 18: Procurement and Stores (D-161 to D-166)
+
+Owner direction (2026-12-21): "Slice 18". The design below is the developer's proposal for review.
+
+### D-161 Stock is a ledger
+`StockMovement` is append-only (database trigger, truncate refused). There is no editable "quantity on hand": stock is the sum of movements, computed under a row lock so it can never go below zero. Kinds: receipt, issue (needs a department and a stated purpose), return, adjustment. Items are archived, never deleted.
+
+### D-162 Procurement chain and separation of duties
+Requisition, order and goods receipt are three steps with three different people. A requisition (raised by procurement staff or a storekeeper) is a `PURCHASE_REQUISITION` in the Approval Centre, decided by the head of the requesting department (Executive Director if the head is the requester or the post is vacant). Whoever raised it cannot place the order; whoever placed the order cannot receive the goods; the server refuses both. Suppliers, requisitions, orders and receipts are never deleted (database triggers). Orders cannot be cancelled once any goods arrived.
+
+### D-163 Price tolerance
+An order may cost up to 10% more than the approved estimate; beyond that a new requisition is needed. A provisional figure for the Board to confirm. Each requisition has exactly one order (no split orders yet).
+
+### D-164 Goods received
+Only the stores key (Storekeeper) records goods received. Lines linked to a stock item add to stock under the receipt number; lines for things that are not stock (equipment, services) are receipted only. Over-receipt is refused; partial deliveries are tracked.
+
+### D-165 Stock adjustments
+Count corrections and write-offs are never applied by the person who raises them: `STOCK_ADJUSTMENT` always goes to the Executive Director (system type, high risk, password re-entry). Only approval posts the movement.
+
+### D-166 Risk of requisitions and what is not connected
+A requisition carries its estimated amount, so its risk follows the TZS limits: HIGH until the Board ratifies them (password re-entry applies). Payment is **not** linked: the Finance Officer requests payment separately; an order does not create a payment, and a payment is not checked against an order (open for the owner).

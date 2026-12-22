@@ -706,3 +706,9 @@ Found and fixed: the offline tests' sign-in helper treated the sign-in page's ow
 
 * Backend 1076 passed, 1 skipped (no ClamAV daemon). New: termination approval (ED; Board representative route for the ED; rejection; direct endings), leave cycles and calendar-day counting, statutory floor, TZS approving authority/date, tests that unratified limits stay inactive.
 * Vitest 183 passed; tsc, oxlint clean; Playwright 78 + offline 10; migrations (hr 0003, approvals 0006) back/forward on an empty database; `makemigrations --check` clean; ruff clean.
+
+## Slice 18: Procurement and Stores (2026-12-22)
+
+* Backend 1101 passed, 1 skipped (no ClamAV daemon). New `tests/test_slice18.py` (25): permissions, issue/return/adjustment rules, append-only ledger and no-delete triggers, requisition approval and self-approval, price tolerance, raiser/orderer/receiver separation, partial and over-receipt, cancellation rules, documents.
+* Vitest 187 passed; tsc and oxlint clean; Playwright 78 passed (one e2e navigation test now uses Donor Management as the not-yet-built example); offline 10 passed.
+* Migrations stores 0001-0002 and procurement 0001-0003 back to zero and forward again on an empty database; `makemigrations --check` clean; ruff clean.

@@ -297,3 +297,11 @@ Do not treat any of these as an approved appointment until the Executive Directo
 Then: the Board or the Executive Director approves the TZS limits and the Board approves the payment approval route in the Approval Centre.
 
 Ending employment: dismissal, redundancy or "other" needs the grounds and procedure written down and the Executive Director's approval. Annual leave is counted in calendar days; other leave types in working days.
+
+## 29. Procurement and Stores (Slice 18)
+
+* Assign the Storekeeper role (stock, issues, goods received) and the Procurement Officer role (suppliers, orders). Use different people: the person who raises a requisition cannot place its order, and the person who places an order cannot receive its goods.
+* Every department needs a head set (Administration > Organisation); requisitions are approved by that head.
+* Add stock items first (with a unit and a reorder level), then raise requisitions that refer to them so received goods add to stock automatically.
+* Stock corrections go to the Executive Director for approval.
+* The 10% order price tolerance and the approval route are provisional until the Board confirms them (D-163).

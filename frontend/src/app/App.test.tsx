@@ -61,9 +61,9 @@ describe('application shell', () => {
     const user = userEvent.setup()
     renderAt('/')
 
-    await user.click(await screen.findByRole('link', { name: 'Procurement' }))
+    await user.click(await screen.findByRole('link', { name: 'Donor Management' }))
 
-    expect(screen.getByRole('heading', { name: 'Procurement' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Donor Management' })).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Not yet available.')
   })
 

@@ -45,6 +45,8 @@ INSTALLED_APPS = [
     "apps.education",
     "apps.finance",
     "apps.hr",
+    "apps.stores",
+    "apps.procurement",
     # Phase Two and later apps are intentionally not created yet.
 ]
 

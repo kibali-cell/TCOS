@@ -19,6 +19,8 @@ import { EducationPage } from '../features/education/EducationPage'
 import { EducationRecordPage } from '../features/education/EducationRecordPage'
 import { EntryPage } from '../features/finance/EntryPage'
 import { FinancePage } from '../features/finance/FinancePage'
+import { ProcurementPage } from '../features/procurement/ProcurementPage'
+import { StoresPage } from '../features/stores/StoresPage'
 import { EmployeePage } from '../features/hr/EmployeePage'
 import { HrPage } from '../features/hr/HrPage'
 import { LedgerPage } from '../features/finance/LedgerPage'
@@ -90,6 +92,12 @@ export function App() {
           <Route element={<RequirePermission module="hr" action="VIEW" />}>
             <Route path="hr" element={<HrPage />} />
             <Route path="hr/:id" element={<EmployeePage />} />
+          </Route>
+          <Route element={<RequirePermission module="procurement" action="VIEW" />}>
+            <Route path="procurement" element={<ProcurementPage />} />
+          </Route>
+          <Route element={<RequirePermission module="stores" action="VIEW" />}>
+            <Route path="stores" element={<StoresPage />} />
           </Route>
           <Route element={<RequirePermission module="medical" action="VIEW" />}>
             <Route path="medical" element={<MedicalPage />} />

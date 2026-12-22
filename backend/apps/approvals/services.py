@@ -43,7 +43,9 @@ from .models import (
     GRADE_SCALE_CHANGE,
     LEAVE_REQUEST,
     OPEN_STATUSES,
+    PURCHASE_REQUISITION,
     ROLE_GRANT,
+    STOCK_ADJUSTMENT,
     TWO_FACTOR_RESET,
     TZS_LIMITS_CHANGE,
     ApprovalAction,
@@ -364,6 +366,26 @@ def build_route(request: ApprovalRequest) -> list[dict]:
                 "no_escalation": True,
             }
         ]
+    if request.request_type == STOCK_ADJUSTMENT:
+        return [
+            {
+                "type": "ROLES",
+                "role_codes": [ED],
+                "order": 1,
+                "label": "Executive Director",
+                "source": "SYSTEM",
+                "no_escalation": True,
+            }
+        ]
+    if request.request_type == PURCHASE_REQUISITION:
+        return [
+            {
+                "type": "DEPARTMENT_HEAD",
+                "order": 1,
+                "label": "Head of the requesting department",
+                "source": "SYSTEM",
+            }
+        ]
     if request.request_type == EMPLOYMENT_TERMINATION:
         if request.payload.get("target_is_ed"):
             return [
@@ -651,7 +673,7 @@ def _submit_locked(actor, request, *, via_sync=False):
     from_status = request.status
     request.request_number = next_request_number()
     policy = limits.active_policy()
-    if request.request_type in (GENERAL, FINANCE_PAYMENT, LEAVE_REQUEST):
+    if request.request_type in (GENERAL, FINANCE_PAYMENT, LEAVE_REQUEST, PURCHASE_REQUISITION):
         request.risk_level = limits.risk_for(
             request.amount_tzs, request.payload.get("kind", ""), policy
         )
@@ -987,6 +1009,14 @@ def _run_executor(request, approver):
         from apps.hr import services as hr_services
 
         hr_services.termination_decided(request, approver, approved=True)
+    elif request.request_type == PURCHASE_REQUISITION:
+        from apps.procurement import services as procurement_services
+
+        procurement_services.requisition_decided(request, approver, approved=True)
+    elif request.request_type == STOCK_ADJUSTMENT:
+        from apps.stores import services as stores_services
+
+        stores_services.adjustment_decided(request, approver, approved=True)
     elif request.request_type == FINANCE_DELEGATION_CHANGE:
         _execute_delegation_change(request, approver)
     elif request.request_type == GRADE_SCALE_CHANGE:
@@ -996,6 +1026,14 @@ def _run_executor(request, approver):
 
 
 def _run_closed(request, actor):
+    if request.request_type == PURCHASE_REQUISITION:
+        from apps.procurement import services as procurement_services
+
+        procurement_services.requisition_decided(request, actor, approved=False)
+    if request.request_type == STOCK_ADJUSTMENT:
+        from apps.stores import services as stores_services
+
+        stores_services.adjustment_decided(request, actor, approved=False)
     if request.request_type == EMPLOYMENT_TERMINATION:
         from apps.hr import services as hr_services
 
@@ -1430,6 +1468,26 @@ def request_termination(actor, *, employee, reason_label, end_date, note, payloa
         requester=actor,
         department_id=employee.department_id,
         payload={**payload, "reason": reason_label, "end_date": end_date.isoformat()},
+    )
+    request.save()
+    _log(request, "CREATE", actor, "", step=0)
+    _audit(audit_events.APPROVAL_CREATED, actor, request, "")
+    _submit_locked(actor, request)
+    return request
+
+
+@transaction.atomic
+def raise_request(actor, *, request_type, title, description, department_id, payload, amount=None):
+    """Raise and submit a request of a type whose content the calling app has validated
+    (purchase requisitions, stock adjustments)."""
+    request = ApprovalRequest(
+        request_type=request_type,
+        title=title[:200],
+        description=description,
+        requester=actor,
+        department_id=department_id,
+        payload=payload,
+        amount_tzs=amount,
     )
     request.save()
     _log(request, "CREATE", actor, "", step=0)

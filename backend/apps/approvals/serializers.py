@@ -13,7 +13,9 @@ from .models import (
     GRADE_SCALE_CHANGE,
     LEAVE_REQUEST,
     OPEN_STATUSES,
+    PURCHASE_REQUISITION,
     ROLE_GRANT,
+    STOCK_ADJUSTMENT,
     TWO_FACTOR_RESET,
     TZS_LIMITS_CHANGE,
 )
@@ -29,6 +31,8 @@ TYPE_LABELS = {
     FINANCE_PAYMENT: "Payment, income, transfer or reversal",
     LEAVE_REQUEST: "Leave request",
     EMPLOYMENT_TERMINATION: "Employer-initiated termination",
+    PURCHASE_REQUISITION: "Purchase requisition",
+    STOCK_ADJUSTMENT: "Stock adjustment",
     FINANCE_DELEGATION_CHANGE: "Payment approval structure",
     GRADE_SCALE_CHANGE: "Grading scale",
 }
@@ -155,6 +159,20 @@ def _payload(request):
             "version": data.get("version"),
             "grades": data.get("grades", []),
             "approver_kind": "Executive Director",
+        }
+    if request.request_type == PURCHASE_REQUISITION:
+        return {
+            "requisition": data.get("number"),
+            "department": data.get("department"),
+            "lines": data.get("line_count"),
+            "estimated_total_tzs": data.get("estimated_total_tzs"),
+            "needed_by": data.get("needed_by"),
+        }
+    if request.request_type == STOCK_ADJUSTMENT:
+        return {
+            "item": data.get("item_code"),
+            "change": data.get("quantity"),
+            "reason": data.get("reason"),
         }
     if request.request_type == EMPLOYMENT_TERMINATION:
         return {

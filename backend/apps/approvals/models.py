@@ -31,6 +31,11 @@ LEAVE_REQUEST = "LEAVE_REQUEST"
 # D-157: employer-initiated termination; the Executive Director decides (the Board's designated
 # representative when the employee is the Executive Director).
 EMPLOYMENT_TERMINATION = "EMPLOYMENT_TERMINATION"
+# Slice 18: a purchase requisition is decided by the requester's department head (Executive
+# Director escalation); a stock adjustment (write-off or count correction) by the Executive
+# Director.
+PURCHASE_REQUISITION = "PURCHASE_REQUISITION"
+STOCK_ADJUSTMENT = "STOCK_ADJUSTMENT"
 SYSTEM_TYPES = (
     ROLE_GRANT,
     TZS_LIMITS_CHANGE,
@@ -41,6 +46,7 @@ SYSTEM_TYPES = (
     FINANCE_DELEGATION_CHANGE,
     GRADE_SCALE_CHANGE,
     EMPLOYMENT_TERMINATION,
+    STOCK_ADJUSTMENT,
 )
 
 STATUSES = ("DRAFT", "SUBMITTED", "UNDER_REVIEW", "APPROVED", "REJECTED", "CANCELLED")

@@ -84,8 +84,8 @@ test('navigating to a module shows the not-yet-available notice', async ({ page 
   if (width < WIDE_BREAKPOINT) {
     await page.getByRole('button', { name: 'Open navigation' }).click()
   }
-  await page.getByRole('link', { name: 'Stores and Inventory' }).click()
+  await page.getByRole('link', { name: 'Donor Management' }).click()
 
-  await expect(page.getByRole('heading', { name: 'Stores and Inventory' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Donor Management' })).toBeVisible()
   await expect(page.getByRole('status')).toContainText('Not yet available.')
 })
