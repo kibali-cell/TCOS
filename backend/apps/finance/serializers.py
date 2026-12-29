@@ -53,6 +53,7 @@ class PaymentInput(serializers.Serializer):
         allow_blank=True,
     )
     non_procurement_note = serializers.CharField(max_length=300, required=False, allow_blank=True)
+    project = serializers.UUIDField(required=False, allow_null=True)
     exception_type = serializers.ChoiceField(
         choices=["ADVANCE", "DEPOSIT", "SERVICE", "PARTIAL_DELIVERY", "DISCREPANCY"],
         required=False,
@@ -106,6 +107,7 @@ def entry(e, user=None) -> dict:
         "approved_by": _name(e.approved_by),
         "request_id": str(e.request_id) if e.request_id else None,
         "purchase_order": str(e.purchase_order) if e.purchase_order else None,
+        "project": str(e.project) if e.project else None,
     }
     if user is not None:
         data["attachments"] = [

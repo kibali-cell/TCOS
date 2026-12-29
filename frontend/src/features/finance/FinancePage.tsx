@@ -37,6 +37,7 @@ export function FinancePage() {
   const [pending, setPending] = useState<Pending[]>([])
   const [summary, setSummary] = useState<Summary | null>(null)
   const [orders, setOrders] = useState<PayableOrder[]>([])
+  const [projects, setProjects] = useState<{ id: string; number: string; title: string }[]>([])
   const [gifts, setGifts] = useState<{ id: string; number: string; amount_tzs: number }[]>([])
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState<{ id: string; number: string } | null>(null)
@@ -59,6 +60,11 @@ export function FinancePage() {
     )
       .then((r) => setGifts(r.results))
       .catch(() => setGifts([]))
+    api<{ results: { id: string; number: string; title: string; status: string }[] }>(
+      '/projects/projects/?status=ACTIVE',
+    )
+      .then((r) => setProjects(r.results))
+      .catch(() => setProjects([]))
     api<{ results: PayableOrder[] }>('/finance/purchase-orders/')
       .then((r) => setOrders(r.results))
       .catch(() => setOrders([]))
@@ -364,6 +370,7 @@ export function FinancePage() {
               out_of_budget: '',
               budget_note: '',
               purchase_order: '',
+              project: '',
               non_procurement_reason: '',
               non_procurement_note: '',
               exception_type: '',
@@ -374,6 +381,7 @@ export function FinancePage() {
               out_of_budget: v.out_of_budget === 'yes',
               budget_note: v.out_of_budget === 'yes' ? v.budget_note : '',
               purchase_order: mode === 'EXPENSE' && v.purchase_order ? v.purchase_order : null,
+              project: mode === 'EXPENSE' && v.project ? v.project : null,
               non_procurement_reason:
                 mode === 'EXPENSE' && !v.purchase_order ? v.non_procurement_reason : '',
               non_procurement_note: !v.purchase_order ? v.non_procurement_note : '',
@@ -446,6 +454,22 @@ export function FinancePage() {
                 </Field>
                 {mode === 'EXPENSE' && (
                   <>
+                    {projects.length > 0 && (
+                      <Field id="pay-project" label="Charge to a project (optional)">
+                        <select
+                          id="pay-project"
+                          value={v.project}
+                          onChange={(e) => set('project', e.target.value)}
+                        >
+                          <option value="">Not charged to a project</option>
+                          {projects.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.number}, {p.title}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                    )}
                     <Field id="pay-po" label="Purchase order this pays">
                       <select
                         id="pay-po"

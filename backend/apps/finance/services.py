@@ -449,6 +449,12 @@ def request_payment(actor, data) -> ApprovalRequest:
     }
     if kind == "EXPENSE":
         payload.update(_procurement_link(data, amount, payload))
+        if data.get("project"):
+            from apps.projects import services as project_services
+
+            project = project_services.check_taggable(data["project"])
+            payload["project_id"] = str(project.pk)
+            payload["project_number"] = project.number
     if data.get("out_of_budget"):
         # The system has no budgets yet, so the requester declares it; the server escalates
         # the approval one level and the approvers see the reason (D-148).
@@ -550,6 +556,7 @@ def post_approved(request, approver) -> LedgerEntry:
             reference=original.reference,
             reverses=original,
             purchase_order=original.purchase_order,
+            project=original.project,
             request=request,
             recorded_by=request.requester,
             approved_by=approver,
@@ -589,8 +596,13 @@ def post_approved(request, approver) -> LedgerEntry:
         po_id = p.get("purchase_order")
         if po_id:
             _check_po_at_posting(request, p)
+        if p.get("project_id"):
+            from apps.projects import services as project_services
+
+            project_services.check_taggable(p["project_id"])
         entry = LedgerEntry.objects.create(
             purchase_order=po_id or None,
+            project=p.get("project_id") or None,
             number=_next_number(),
             entry_date=date.fromisoformat(p["entry_date"]),
             kind=p["entry_kind"],

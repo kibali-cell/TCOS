@@ -319,3 +319,10 @@ Ending employment: dismissal, redundancy or "other" needs the grounds and proced
 2. Recording a gift does not count it. After the donor officer records it, the Finance Officer chooses it in "Record income received" (the amount fills in), attaches the receipt or bank statement to the request, and someone else verifies it.
 3. Do not type anything about children into donor records.
 4. Only record consent when the donor has actually agreed to receive reports and appeals.
+
+## 32. Project management (Slice 20)
+
+1. The Executive Director must confirm in writing who is the Project Manager. Nobody is assigned yet.
+2. A project is planned, given milestones, then sent to the Executive Director to start. It cannot be charged with expenses until it is running.
+3. To charge an expense to a project, choose it on the Finance payment form. Budgets are for planning only; the system does not stop spending above the budget.
+4. Never put a child's name in a project record.

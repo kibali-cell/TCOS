@@ -39,6 +39,9 @@ STOCK_ADJUSTMENT = "STOCK_ADJUSTMENT"
 # D-167 / D-168: an order above the 10% tolerance returns for approval; an emergency or
 # sole-source purchase without the normal quotations needs the Executive Director.
 ORDER_VARIANCE = "ORDER_VARIANCE"
+# D-180: a project starts, and is closed, only when the Executive Director approves.
+PROJECT_START = "PROJECT_START"
+PROJECT_CLOSURE = "PROJECT_CLOSURE"
 QUOTATION_EXCEPTION = "QUOTATION_EXCEPTION"
 SYSTEM_TYPES = (
     ROLE_GRANT,
@@ -52,6 +55,8 @@ SYSTEM_TYPES = (
     EMPLOYMENT_TERMINATION,
     STOCK_ADJUSTMENT,
     ORDER_VARIANCE,
+    PROJECT_START,
+    PROJECT_CLOSURE,
     QUOTATION_EXCEPTION,
 )
 

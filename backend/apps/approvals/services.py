@@ -44,6 +44,8 @@ from .models import (
     LEAVE_REQUEST,
     OPEN_STATUSES,
     ORDER_VARIANCE,
+    PROJECT_CLOSURE,
+    PROJECT_START,
     PURCHASE_REQUISITION,
     QUOTATION_EXCEPTION,
     ROLE_GRANT,
@@ -358,6 +360,17 @@ def build_route(request: ApprovalRequest) -> list[dict]:
             }
         ]
     if request.request_type == GRADE_SCALE_CHANGE:
+        return [
+            {
+                "type": "ROLES",
+                "role_codes": [ED],
+                "order": 1,
+                "label": "Executive Director",
+                "source": "SYSTEM",
+                "no_escalation": True,
+            }
+        ]
+    if request.request_type in (PROJECT_START, PROJECT_CLOSURE):
         return [
             {
                 "type": "ROLES",
@@ -1051,6 +1064,10 @@ def _run_executor(request, approver):
         from apps.procurement import services as procurement_services
 
         procurement_services.requisition_decided(request, approver, approved=True)
+    elif request.request_type in (PROJECT_START, PROJECT_CLOSURE):
+        from apps.projects import services as project_services
+
+        project_services.decided(request, approver, approved=True)
     elif request.request_type == STOCK_ADJUSTMENT:
         from apps.stores import services as stores_services
 
@@ -1064,6 +1081,10 @@ def _run_executor(request, approver):
 
 
 def _run_closed(request, actor):
+    if request.request_type in (PROJECT_START, PROJECT_CLOSURE):
+        from apps.projects import services as project_services
+
+        project_services.decided(request, actor, approved=False)
     if request.request_type in (PURCHASE_REQUISITION, ORDER_VARIANCE, QUOTATION_EXCEPTION):
         from apps.procurement import services as procurement_services
 

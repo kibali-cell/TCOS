@@ -111,6 +111,8 @@ class LedgerEntry(models.Model):
     # The purchase order this payment settles (D-169); a plain id, so finance does not depend
     # on the procurement app.
     purchase_order = models.UUIDField(null=True, blank=True, db_index=True)
+    # The project this expense is charged to (D-182): a reporting tag, not a budget control.
+    project = models.UUIDField(null=True, blank=True, db_index=True)
     reverses = models.OneToOneField(
         "self", null=True, blank=True, on_delete=models.PROTECT, related_name="reversed_by"
     )

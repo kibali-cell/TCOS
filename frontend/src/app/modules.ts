@@ -43,7 +43,7 @@ export const MODULES: readonly ModuleInfo[] = [
   { slug: 'education', permission: 'education', to: '/education', name: 'Education Management' },
   { slug: 'medical', permission: 'medical', to: '/medical', name: 'Medical Management' },
   { slug: 'finance', permission: 'finance', to: '/finance', name: 'Financial Management' },
-  { slug: 'projects', permission: 'projects', name: 'Project Management' },
+  { slug: 'projects', permission: 'projects', to: '/projects', name: 'Project Management' },
   { slug: 'human-resources', permission: 'hr', to: '/hr', name: 'Human Resources' },
   { slug: 'procurement', permission: 'procurement', to: '/procurement', name: 'Procurement' },
   { slug: 'stores', permission: 'stores', to: '/stores', name: 'Stores and Inventory' },

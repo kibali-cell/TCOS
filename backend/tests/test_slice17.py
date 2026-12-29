@@ -19,7 +19,15 @@ HR = "/api/v1/hr/"
 
 def monday(weeks=2):
     d = date.today() + timedelta(weeks=weeks)
-    return d - timedelta(days=d.weekday())
+    d = d - timedelta(days=d.weekday())
+    # The test employee's leave cycle runs from 15 January: keep a working week inside one
+    # cycle however close the date is to its end.
+    if d.month == 1 and d.day <= 14:
+        d = date(d.year, 1, 18)
+        d -= timedelta(days=d.weekday())
+        if d.day <= 14:
+            d += timedelta(weeks=1)
+    return d
 
 
 @pytest.fixture

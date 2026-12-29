@@ -726,3 +726,18 @@ Found and fixed: the offline tests' sign-in helper treated the sign-in page's ow
 | `makemigrations --check` | no changes |
 | Migrations (donors, procurement 0004–0005, finance 0003) | down and up again on a scratch database: OK |
 | Not tested | No Playwright specs for the Procurement, Stores, Donors or payment screens; no checks at 360/768/1280 by eye; no real-phone test; Board-ratified delegation route with a PO exception step (the ED-only fallback is tested) |
+
+## Slice 20: Projects (2026-12-29)
+
+| Check | Result |
+|---|---|
+| Backend suite | 1149 passed, 1 skipped (no ClamAV daemon) |
+| New backend tests | `test_slice20.py` (14: access, validation and audit privacy, start and closure approval, refusal, milestones, hold and notes, protection triggers, Finance project tagging with reversals, dashboard count) |
+| Fixed | Two HR leave tests broke on the calendar (a leave week straddled the test employee's 15 January cycle end); the helper now picks a week inside one cycle |
+| Vitest | 192 passed |
+| Playwright desktop/tablet/phone | 78 passed |
+| Playwright offline | 10 passed |
+| ruff, tsc, oxlint, prettier, production build, `makemigrations --check` | clean |
+| Migrations (projects 0001–0002, finance 0004) | down and up on a scratch database: OK |
+| Not tested | No Playwright spec for the Projects, Procurement, Stores, Donors or payment screens; no visual check at 360/768/1280; no real-phone test |
+| Environment note | The working folder was rebuilt from the Slice 19 zip, so the git history of earlier slices is not in this copy |

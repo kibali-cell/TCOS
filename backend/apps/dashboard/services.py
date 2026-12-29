@@ -155,8 +155,17 @@ def build_dashboard(user) -> dict:
             )
         )
     if _everything(access, "projects"):
+        from apps.projects.models import Project
+
         figures.append(
-            _metric("active_projects", "Active projects", None, None, "No projects module yet.")
+            _metric(
+                "active_projects",
+                "Active projects",
+                Project.objects.filter(status="ACTIVE").count(),
+                references,
+                note="Counted from approved, running projects.",
+                counted=Project.objects.exists(),
+            )
         )
 
     approvals = None

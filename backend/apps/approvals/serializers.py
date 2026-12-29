@@ -14,6 +14,8 @@ from .models import (
     LEAVE_REQUEST,
     OPEN_STATUSES,
     ORDER_VARIANCE,
+    PROJECT_CLOSURE,
+    PROJECT_START,
     PURCHASE_REQUISITION,
     QUOTATION_EXCEPTION,
     ROLE_GRANT,
@@ -36,6 +38,8 @@ TYPE_LABELS = {
     PURCHASE_REQUISITION: "Purchase requisition",
     STOCK_ADJUSTMENT: "Stock adjustment",
     ORDER_VARIANCE: "Purchase order above tolerance",
+    PROJECT_START: "Project start",
+    PROJECT_CLOSURE: "Project closure",
     QUOTATION_EXCEPTION: "Quotation exception (emergency or sole source)",
     FINANCE_DELEGATION_CHANGE: "Payment approval structure",
     GRADE_SCALE_CHANGE: "Grading scale",
@@ -171,6 +175,14 @@ def _payload(request):
             "lines": data.get("line_count"),
             "estimated_total_tzs": data.get("estimated_total_tzs"),
             "needed_by": data.get("needed_by"),
+        }
+    if request.request_type in (PROJECT_START, PROJECT_CLOSURE):
+        return {
+            "project": data.get("number"),
+            "title": data.get("title"),
+            "budget_tzs": data.get("budget_tzs"),
+            "outcome": data.get("outcome"),
+            "note": data.get("note"),
         }
     if request.request_type in (ORDER_VARIANCE, QUOTATION_EXCEPTION):
         return {

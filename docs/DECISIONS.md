@@ -741,3 +741,30 @@ Donor records are CONFIDENTIAL and online-only; no donor data is cached on devic
 
 ### D-176 Contact consent and pledges
 Impact reports and appeals can only be logged for a donor who has consented to contact (consent date recorded); thank-yous and receipts, which answer a gift, are always allowed. Pledges show received and outstanding amounts (from confirmed gifts only) and overdue pledges are counted. A pledge is cancelled with a reason, never deleted.
+
+## Owner decisions on Slice 19 (2026-12-29): D-177 to D-179
+
+### D-177 Donor Relations Officer approved as designed
+The role stays as built (D-173). Donor relationship management stays separate from Finance: Finance Officers verify and record the actual receipts (D-172). The assignee is still to be named by the Executive Director.
+
+### D-178 Procurement thresholds and tolerance approved provisionally
+The quotation tiers (D-168) and the 10% tolerance (D-167) are approved provisionally, subject to formal confirmation by the Home. An order above the tolerance returns for approval before placement (already enforced). The screen keeps the "provisional" label until the Home confirms.
+
+### D-179 Restricted-fund spending: later phase, in this order
+(1) fund tagging, (2) budgets and fund accounting, (3) automatic spending controls and restrictions. Until then restricted gifts are only recorded and reported (D-174), and project budgets (D-182) are planning figures that do not block spending. Not built yet.
+
+## Slice 20: Projects (D-180 to D-183)
+
+The order of slices in CLAUDE.md puts Projects after Donors. The design below is the developer's proposal for review.
+
+### D-180 Start and closure are decided by the Executive Director
+The Project Manager plans a project (title, objective, dates, planned budget, estimated number of beneficiaries, milestones) as **Planned**. Starting it needs at least one milestone and an Executive Director approval in the Approval Centre (`PROJECT_START`); closing it, as completed or ended early, needs a closing note (20 characters or more) and the Executive Director's approval (`PROJECT_CLOSURE`). A project cannot be completed with a pending milestone. A refused request leaves the project as it was. A planned project that never started can be cancelled with a reason. A closed project is final. Putting a running project on hold and resuming it need a reason and are logged in the progress log.
+
+### D-181 Milestones, progress log, no children named
+Milestones are completed only while the project is active; dropping one needs a reason. Overdue milestones are flagged and counted. Progress notes (with an optional percent complete) are append-only (database trigger). Project rows are never deleted. Project records hold no child identities: only an estimated number of beneficiaries. The screen says so; free text cannot be checked by the system.
+
+### D-182 Spending tagged to a project is reporting only
+A Finance expense request can name a running project. The posted ledger entry carries the project, reversals carry it too, and the project shows money charged to date (net of reversals). Planned and closed projects cannot be charged. **The budget is a planning figure: spending above it is not blocked** (see D-179). The project's manager has no finance permission: Finance Officers record and the usual approvals decide the payment.
+
+### D-183 Roles
+Project Manager (seeded earlier): view, create, edit. Board and Executive Director: view. No one is assigned the Project Manager role; the Executive Director must confirm the named person (as D-159). The dashboard's "Active projects" is now a live count once any project exists. **Not built:** project team members and tasks, project risk log, funder links, project documents, department scoping of project access.
