@@ -305,3 +305,17 @@ Ending employment: dismissal, redundancy or "other" needs the grounds and proced
 * Add stock items first (with a unit and a reorder level), then raise requisitions that refer to them so received goods add to stock automatically.
 * Stock corrections go to the Executive Director for approval.
 * The 10% order price tolerance and the approval route are provisional until the Board confirms them (D-163).
+
+## 30. Procurement and payment controls (22 Dec 2026 decisions)
+
+1. **Name the people first.** The Executive Director must confirm in writing the Procurement Officer and the Storekeeper. Nobody has been assigned. They must be two different people; the system refuses to give one person both roles.
+2. **Confirm the quotation thresholds** (provisional): one quotation or market check up to TZS 100,000; two written up to 500,000; three written above. Changing them needs a developer change.
+3. **Paying a supplier.** The Finance Officer chooses the purchase order on the payment form. For a normal payment, the Storekeeper must already have recorded the goods received; after sending the request, attach the supplier's invoice on the request page. Advances, deposits, services and part deliveries need an exception reason and the Executive Director's approval.
+4. **Emergency or sole-source buying.** The Procurement Officer sends an exception request with the justification; the Executive Director decides.
+
+## 31. Donor management (Slice 19)
+
+1. The Executive Director must confirm in writing who is the Donor Relations Officer. Nobody is assigned yet.
+2. Recording a gift does not count it. After the donor officer records it, the Finance Officer chooses it in "Record income received" (the amount fills in), attaches the receipt or bank statement to the request, and someone else verifies it.
+3. Do not type anything about children into donor records.
+4. Only record consent when the donor has actually agreed to receive reports and appeals.

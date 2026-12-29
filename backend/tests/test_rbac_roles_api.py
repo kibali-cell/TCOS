@@ -108,4 +108,4 @@ def test_all_fourteen_seeded_roles_are_listed_with_holder_counts(staff):
     assert {r["code"] for r in rows} == set(ROLE_CODES)
     assert next(r for r in rows if r["code"] == "ADMINISTRATOR")["holders"] == 1
     assert all(r["is_system"] for r in rows)
-    assert Role.objects.count() == 14
+    assert Role.objects.count() == 15

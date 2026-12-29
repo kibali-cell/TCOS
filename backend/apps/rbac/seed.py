@@ -38,6 +38,12 @@ ROLES = (
     ("STOREKEEPER", "Storekeeper", "Stores and inventory."),
     ("PROCUREMENT_OFFICER", "Procurement Officer", "Procurement; reads stores."),
     (
+        "DONOR_RELATIONS_OFFICER",
+        "Donor Relations Officer",
+        "Records donors, pledges, gifts and donor communications. Cannot record or verify "
+        "money in Finance (D-172).",
+    ),
+    (
         "HR_OFFICER",
         "HR Officer",
         "Staff and employment records. No access to the system user list, privileged "
@@ -153,6 +159,9 @@ _GRANTS = {
     "STOREKEEPER": [
         ("stores", "VIEW CREATE EDIT", "ALL"),
         ("procurement", "VIEW", "ALL"),
+    ],
+    "DONOR_RELATIONS_OFFICER": [
+        ("donors", "VIEW CREATE EDIT", "ALL"),
     ],
     "PROCUREMENT_OFFICER": [
         ("procurement", "VIEW CREATE EDIT", "ALL"),

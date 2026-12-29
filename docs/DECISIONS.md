@@ -703,3 +703,41 @@ Count corrections and write-offs are never applied by the person who raises them
 
 ### D-166 Risk of requisitions and what is not connected
 A requisition carries its estimated amount, so its risk follows the TZS limits: HIGH until the Board ratifies them (password re-entry applies). Payment is **not** linked: the Finance Officer requests payment separately; an order does not create a payment, and a payment is not checked against an order (open for the owner).
+
+## Procurement and Stores decisions (owner, 2026-12-22): D-167 to D-171
+
+These change or complete D-162 to D-166. Where D-166 says payment is not linked, D-169 replaces it.
+
+### D-167 Order tolerance and splitting
+An order may cost up to **10%** over its approved requisition estimate. Above that it cannot be placed: the Procurement Officer sends a "higher total" request (`ORDER_VARIANCE`) to the Approval Centre, decided by the head of the requesting department (not the requester); only on approval is the higher ceiling recorded on the requisition and the order allowed. One order per approved requisition. To stop purchases being split to avoid controls, the quotation tier is worked out on the order **plus other non-cancelled orders to the same supplier for the same department in the previous 30 days**.
+
+### D-168 Competing quotations (provisional until the Home confirms)
+Tiers on the (aggregated) order total: up to TZS 100,000, one quotation or a documented market-price check; TZS 100,001 to 500,000, at least two written quotations; above TZS 500,000, at least three written quotations. A written quotation needs its document attached; a market check needs a description. The chosen supplier must have quoted; if it is not the lowest, a reason is recorded on the order. Emergency and sole-source purchases need a documented justification and are decided by the Executive Director only (`QUOTATION_EXCEPTION`). Thresholds are constants in `apps/procurement/policy.py`, shown on the Procurement screen as provisional. They are not editable on screen; changing them is a reviewed code change until the owner asks for a Board-editable setting.
+
+### D-169 Payment control (replaces the "payment not linked" part of D-166)
+Every expense payment request names the purchase order it pays, or says why it is not a purchase (payroll, utilities, statutory, refund, other with an explanation). A **normal** payment against an order needs: the order fully received (the Storekeeper's goods received note), no reported discrepancy, and the supplier's invoice attached to the approval request (checked again when the payment is approved, as for income evidence). Advance, deposit, service, part-delivery and discrepancy payments need an exception type and a documented reason (20 characters or more) and carry an Executive Director "payment exception" approval step (the sole step until the Board ratifies a delegation route; added or relabelled within it afterwards). Payments against an order, including open requests, cannot exceed the order total. Posted entries record the order (`LedgerEntry.purchase_order`, copied onto reversals so a reversal frees the amount). Cancelled orders cannot be paid.
+
+### D-170 Role separation
+The Procurement Officer (supplier sourcing, quotations, orders) and the Storekeeper (independent receipt, stock records, discrepancy reports) cannot be the same person: the server refuses to assign either role to someone who holds the other (`CONFLICTING_ROLES`). Nobody approves or confirms their own part: the requisition raiser cannot place its order, the order issuer cannot receive its goods, the payment approver is never the requester, and the person who records quotations does not decide exceptions or variances. The Storekeeper records a discrepancy note on the goods received note; it is audited and forces any payment to be an exception.
+
+### D-171 Assignments
+No Procurement Officer or Storekeeper has been assigned. Until the Executive Director confirms in writing the named people, a role assignment is not an appointment (as D-159). Existing roles in the seeded demo data are test fixtures only.
+
+## Slice 19: Donors (D-172 to D-176)
+
+Owner direction (2026-12-22): "Lets move to Slice 19 (Donors)". The design below is the developer's proposal for review.
+
+### D-172 A gift is real only when Finance says so
+The Donor Relations Officer records donors, pledges, gifts and communications. A gift starts as "Recorded, waiting for Finance" and is **not counted**. The Finance Officer raises the income for it (the income form can name the gift; the amount must match exactly, one income request per gift). The existing income rule applies unchanged (D-150): someone other than the recorder verifies it against attached evidence. Only when it is posted does the gift become **Confirmed**, with the ledger entry number. If the income is refused or withdrawn the gift returns to "waiting". A gift not yet sent to Finance can be voided with a reason; confirmed money is corrected in Finance by reversal, never from the donor side. The Donor Relations Officer holds no finance permissions, so one person cannot both record a gift and verify the money.
+
+### D-173 New role, nobody assigned
+A seeded role `DONOR_RELATIONS_OFFICER` (donors view, create, edit). Existing donor access is unchanged (view for Board, Executive Director, Finance Officer, Project Manager). As with D-159, **no one is assigned**: the Executive Director must name the person before the role is granted.
+
+### D-174 Restricted gifts
+A donor may designate a gift or pledge for a purpose. The system records it and reports restricted and unrestricted totals separately. A gift under a restricted pledge inherits the purpose. **Not built:** enforcing that restricted money is only spent on that purpose (there is no budget or fund accounting). This is stated on the screen and in STATUS.
+
+### D-175 Donor privacy
+Donor records are CONFIDENTIAL and online-only; no donor data is cached on devices. Lists show names only; contact details appear on the donor's own page. Audit entries carry donor numbers and amounts, never names or contact details. A "prefers anonymity" flag is recorded for any future report or publication (nothing publishes donor names today). Donor rows are never deleted (archive only), and the communication log cannot be edited or deleted (database triggers). The screens warn staff not to enter information about children; the system cannot check free text, so this is a rule for staff.
+
+### D-176 Contact consent and pledges
+Impact reports and appeals can only be logged for a donor who has consented to contact (consent date recorded); thank-yous and receipts, which answer a gift, are always allowed. Pledges show received and outstanding amounts (from confirmed gifts only) and overdue pledges are counted. A pledge is cancelled with a reason, never deleted.

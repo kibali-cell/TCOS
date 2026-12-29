@@ -60,3 +60,16 @@ export const ACCOUNT_KINDS: [string, string][] = [
   ['CASH', 'Cash'],
   ['MOBILE', 'Mobile money'],
 ]
+
+export type PayableOrder = {
+  id: string
+  number: string
+  supplier: string
+  total_tzs: number
+  paid_tzs: number
+  awaiting_approval_tzs: number
+  remaining_tzs: number
+  status: string
+  status_label: string
+  has_discrepancy: boolean
+}

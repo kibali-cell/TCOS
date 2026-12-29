@@ -712,3 +712,17 @@ Found and fixed: the offline tests' sign-in helper treated the sign-in page's ow
 * Backend 1101 passed, 1 skipped (no ClamAV daemon). New `tests/test_slice18.py` (25): permissions, issue/return/adjustment rules, append-only ledger and no-delete triggers, requisition approval and self-approval, price tolerance, raiser/orderer/receiver separation, partial and over-receipt, cancellation rules, documents.
 * Vitest 187 passed; tsc and oxlint clean; Playwright 78 passed (one e2e navigation test now uses Donor Management as the not-yet-built example); offline 10 passed.
 * Migrations stores 0001-0002 and procurement 0001-0003 back to zero and forward again on an empty database; `makemigrations --check` clean; ruff clean.
+
+## Procurement decisions and Slice 19: Donors (2026-12-23)
+
+| Check | Result |
+|---|---|
+| Backend suite | 1135 passed, 1 skipped (no ClamAV daemon) |
+| New backend tests | `test_slice18b.py` (17: quotation tiers, splitting, tolerance and exception approval, PO payment rules, role conflict), `test_slice19.py` (12: permissions, privacy, consent, pledges, restricted gifts, Finance confirmation) |
+| Vitest | 190 passed |
+| Playwright desktop/tablet/phone | 78 passed |
+| Playwright offline | 10 passed |
+| ruff format and check, tsc, oxlint, prettier, production build | clean |
+| `makemigrations --check` | no changes |
+| Migrations (donors, procurement 0004–0005, finance 0003) | down and up again on a scratch database: OK |
+| Not tested | No Playwright specs for the Procurement, Stores, Donors or payment screens; no checks at 360/768/1280 by eye; no real-phone test; Board-ratified delegation route with a PO exception step (the ED-only fallback is tested) |

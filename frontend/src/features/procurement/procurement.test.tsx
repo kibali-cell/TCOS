@@ -16,6 +16,9 @@ const REQ = {
   status: 'APPROVED',
   status_label: 'Approved',
   request_id: 'a1',
+  approved_ceiling_tzs: null,
+  quotation_exception: false,
+  quotations: [],
   lines: [
     {
       id: 'l1',
@@ -34,6 +37,8 @@ const ORDER = {
   status: 'ISSUED',
   status_label: 'Issued',
   expected_date: null,
+  selection_note: '',
+  has_discrepancy: false,
   lines: [
     {
       id: 'ol1',
@@ -48,6 +53,15 @@ const ORDER = {
   receipts: [],
 }
 const BASE = {
+  'GET /procurement/policy/': {
+    body: {
+      provisional: true,
+      one_quotation_up_to_tzs: 100000,
+      two_quotations_up_to_tzs: 500000,
+      price_tolerance_percent: 10,
+      aggregate_days: 30,
+    },
+  },
   'GET /procurement/suppliers/': {
     body: { results: [{ id: 's1', name: 'Moshi Traders', phone: '', is_active: true }] },
   },

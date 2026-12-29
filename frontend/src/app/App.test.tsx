@@ -61,9 +61,9 @@ describe('application shell', () => {
     const user = userEvent.setup()
     renderAt('/')
 
-    await user.click(await screen.findByRole('link', { name: 'Donor Management' }))
+    await user.click(await screen.findByRole('link', { name: 'Project Management' }))
 
-    expect(screen.getByRole('heading', { name: 'Donor Management' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Project Management' })).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Not yet available.')
   })
 
@@ -99,7 +99,7 @@ describe('application shell', () => {
     renderAt('/')
 
     await user.click(await screen.findByRole('button', { name: 'Open navigation' }))
-    await user.click(screen.getByRole('link', { name: 'Donor Management' }))
+    await user.click(screen.getByRole('link', { name: 'Project Management' }))
 
     expect(document.getElementById('sidebar')).not.toHaveClass('open')
   })

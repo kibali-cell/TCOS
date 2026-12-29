@@ -30,6 +30,7 @@ class IncomeInput(serializers.Serializer):
     description = serializers.CharField(max_length=300)
     payee = serializers.CharField(max_length=160, required=False, allow_blank=True)
     reference = serializers.CharField(max_length=80, required=False, allow_blank=True)
+    contribution = serializers.UUIDField(required=False, allow_null=True)  # D-172
 
 
 class PaymentInput(serializers.Serializer):
@@ -44,6 +45,20 @@ class PaymentInput(serializers.Serializer):
     reference = serializers.CharField(max_length=80, required=False, allow_blank=True)
     out_of_budget = serializers.BooleanField(required=False, default=False)
     budget_note = serializers.CharField(max_length=300, required=False, allow_blank=True)
+    # D-169: an expense is either for a purchase order or says why it is not a purchase.
+    purchase_order = serializers.UUIDField(required=False, allow_null=True)
+    non_procurement_reason = serializers.ChoiceField(
+        choices=["PAYROLL", "UTILITIES", "STATUTORY", "REFUND", "OTHER"],
+        required=False,
+        allow_blank=True,
+    )
+    non_procurement_note = serializers.CharField(max_length=300, required=False, allow_blank=True)
+    exception_type = serializers.ChoiceField(
+        choices=["ADVANCE", "DEPOSIT", "SERVICE", "PARTIAL_DELIVERY", "DISCREPANCY"],
+        required=False,
+        allow_blank=True,
+    )
+    exception_reason = serializers.CharField(max_length=500, required=False, allow_blank=True)
 
 
 class ReverseInput(serializers.Serializer):
@@ -90,6 +105,7 @@ def entry(e, user=None) -> dict:
         "recorded_by": _name(e.recorded_by),
         "approved_by": _name(e.approved_by),
         "request_id": str(e.request_id) if e.request_id else None,
+        "purchase_order": str(e.purchase_order) if e.purchase_order else None,
     }
     if user is not None:
         data["attachments"] = [

@@ -69,3 +69,6 @@ SENSITIVE_ACTIONS = {
 }
 # APPROVE / REJECT are sensitive unless limited to requests assigned to the person.
 DECISION_ACTIONS = ("APPROVE", "REJECT")
+
+# Roles one person may never hold together (D-170). Server-enforced when a role is assigned.
+CONFLICTING_ROLES = (("PROCUREMENT_OFFICER", "STOREKEEPER"),)

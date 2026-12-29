@@ -67,6 +67,37 @@ class RequisitionListView(_ViewOnlyGate):
         return Response(s.requisition(r), status=status.HTTP_201_CREATED)
 
 
+class QuotationView(_View):
+    def post(self, request):
+        data = s.QuotationInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        q = services.record_quotation(request.user, data.validated_data)
+        return Response(s.quotation(q) | {"id": str(q.pk)}, status=status.HTTP_201_CREATED)
+
+
+class VarianceView(_View):
+    def post(self, request):
+        data = s.VarianceInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        r = services.request_variance(request.user, data.validated_data)
+        return Response({"request_id": str(r.pk)}, status=status.HTTP_201_CREATED)
+
+
+class ExceptionView(_View):
+    def post(self, request):
+        data = s.ExceptionInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        r = services.request_quotation_exception(request.user, data.validated_data)
+        return Response({"request_id": str(r.pk)}, status=status.HTTP_201_CREATED)
+
+
+class PolicyView(_View):
+    def get(self, request):
+        from . import policy
+
+        return Response(policy.as_dict())
+
+
 class OrderListView(_View):
     def get(self, request):
         paginator = StandardPagination()

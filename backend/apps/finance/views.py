@@ -103,6 +103,13 @@ class PaymentView(_View):
         )
 
 
+class PayableOrdersView(_View):
+    """Purchase orders a payment may be raised against (D-169). Money figures only."""
+
+    def get(self, request):
+        return Response({"results": services.payable_orders()})
+
+
 class ReverseView(_View):
     def post(self, request, pk):
         data = s.ReverseInput(data=request.data)

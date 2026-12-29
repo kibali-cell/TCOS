@@ -123,6 +123,7 @@ def pay(world, account, amount=100_000, cat="Food and supplies", **extra):
         "description": "Rice and beans (fictional)",
         "payee": "Local supplier",
         "reference": "INV-1",
+        "non_procurement_reason": "UTILITIES",
         **extra,
     }
     return post(world["finc"], FIN + "payments/", body)

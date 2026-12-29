@@ -22,3 +22,4 @@ def _policy(model_name):
 
 store.register_parent("purchase_order", _policy("PurchaseOrder"))
 store.register_parent("purchase_requisition", _policy("Requisition"))
+store.register_parent("procurement_quotation", _policy("Quotation"))

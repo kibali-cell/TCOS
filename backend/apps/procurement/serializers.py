@@ -46,9 +46,31 @@ class PriceInput(serializers.Serializer):
     unit_cost_tzs = serializers.IntegerField(min_value=0, max_value=10_000_000_000)
 
 
+class QuotationInput(serializers.Serializer):
+    requisition = serializers.UUIDField()
+    supplier = serializers.UUIDField()
+    kind = serializers.ChoiceField(choices=["WRITTEN", "MARKET_CHECK"])
+    amount_tzs = serializers.IntegerField(min_value=1, max_value=10_000_000_000)
+    quoted_on = serializers.DateField()
+    note = serializers.CharField(max_length=300, required=False, allow_blank=True)
+
+
+class VarianceInput(serializers.Serializer):
+    requisition = serializers.UUIDField()
+    requested_total_tzs = serializers.IntegerField(min_value=1, max_value=10_000_000_000)
+    justification = serializers.CharField(max_length=500)
+
+
+class ExceptionInput(serializers.Serializer):
+    requisition = serializers.UUIDField()
+    kind = serializers.ChoiceField(choices=["EMERGENCY", "SOLE_SOURCE"])
+    justification = serializers.CharField(max_length=500)
+
+
 class OrderInput(serializers.Serializer):
     requisition = serializers.UUIDField()
     supplier = serializers.UUIDField()
+    selection_note = serializers.CharField(max_length=300, required=False, allow_blank=True)
     expected_date = serializers.DateField(required=False, allow_null=True)
     prices = PriceInput(many=True)
 
@@ -61,6 +83,7 @@ class ReceiptLineInput(serializers.Serializer):
 class ReceiptInput(serializers.Serializer):
     order = serializers.UUIDField()
     delivery_note = serializers.CharField(max_length=80, required=False, allow_blank=True)
+    discrepancy_note = serializers.CharField(max_length=500, required=False, allow_blank=True)
     lines = ReceiptLineInput(many=True)
 
 
@@ -90,6 +113,9 @@ def requisition(r) -> dict:
         "status": r.status,
         "status_label": r.get_status_display(),
         "request_id": str(r.request_id) if r.request_id else None,
+        "approved_ceiling_tzs": r.approved_ceiling_tzs,
+        "quotation_exception": r.quotation_exception,
+        "quotations": [quotation(q) for q in r.quotations.all()],
         "order_id": str(r.order.pk) if hasattr(r, "order") else None,
         "lines": [
             {
@@ -105,6 +131,18 @@ def requisition(r) -> dict:
     }
 
 
+def quotation(q) -> dict:
+    return {
+        "id": str(q.pk),
+        "supplier": {"id": str(q.supplier_id), "name": q.supplier.name},
+        "kind": q.kind,
+        "kind_label": q.get_kind_display(),
+        "amount_tzs": q.amount_tzs,
+        "quoted_on": q.quoted_on.isoformat(),
+        "note": q.note,
+    }
+
+
 def order(o) -> dict:
     return {
         "id": str(o.pk),
@@ -116,6 +154,8 @@ def order(o) -> dict:
         "status": o.status,
         "status_label": o.get_status_display(),
         "issued_by": o.issued_by.full_name,
+        "selection_note": o.selection_note,
+        "has_discrepancy": any(g.discrepancy_note for g in o.receipts.all()),
         "lines": [
             {
                 "id": str(line.pk),
@@ -133,6 +173,7 @@ def order(o) -> dict:
                 "id": str(g.pk),
                 "number": g.number,
                 "delivery_note": g.delivery_note,
+                "discrepancy_note": g.discrepancy_note,
                 "created_at": g.created_at.isoformat(),
             }
             for g in o.receipts.all()

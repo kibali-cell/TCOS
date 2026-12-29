@@ -95,8 +95,48 @@ def supplier(world, name="Moshi Traders"):
     return r.json()
 
 
+def attach_quote(world, quotation_id, who="procc"):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from tests.conftest import csrf_token
+
+    client = world[who]
+    r = client.post(
+        "/api/v1/documents/",
+        {
+            "parent_type": "procurement_quotation",
+            "parent_id": quotation_id,
+            "file": SimpleUploadedFile("quote.pdf", b"%PDF-1.4\n%%EOF\n"),
+        },
+        format="multipart",
+        HTTP_X_CSRFTOKEN=csrf_token(client),
+    )
+    assert r.status_code == 201, r.content
+
+
+def quote_for(world, req, sup, amount=100_000, extra=2, who="procc"):
+    """Three written quotations (with documents) so any order tier is satisfied; the chosen
+    supplier is the lowest."""
+    names = [sup] + [supplier(world, name=f"Rival {i} {req['number']}") for i in range(extra)]
+    for i, s in enumerate(names):
+        r = post(
+            world[who],
+            PR + "quotations/",
+            {
+                "requisition": req["id"],
+                "supplier": s["id"],
+                "kind": "WRITTEN",
+                "amount_tzs": amount + i * 1000,
+                "quoted_on": "2026-12-01",
+            },
+        )
+        assert r.status_code == 201, r.content
+        attach_quote(world, r.json()["id"], who)
+
+
 def make_order(world, req, price=None, who="procc"):
     sup = supplier(world, name=f"Sup {req['number']}")
+    quote_for(world, req, sup)
     prices = [
         {
             "line": ln["id"],
@@ -336,6 +376,7 @@ def approved(world, **kw):
 def test_an_order_follows_an_approved_requisition_with_a_price_tolerance(world):
     req = approved(world)  # estimate TZS 100,000
     sup = supplier(world)
+    quote_for(world, req, sup)
     line = req["lines"][0]["id"]
 
     def order(price, who="procc"):
@@ -364,6 +405,7 @@ def test_an_order_follows_an_approved_requisition_with_a_price_tolerance(world):
 def test_the_person_who_raised_a_requisition_cannot_place_its_order(world):
     req = approved(world, who="procc")
     sup = supplier(world)
+    quote_for(world, req, sup, who="proc2c")
     body = {
         "requisition": req["id"],
         "supplier": sup["id"],

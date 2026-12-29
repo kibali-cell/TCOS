@@ -43,7 +43,9 @@ from .models import (
     GRADE_SCALE_CHANGE,
     LEAVE_REQUEST,
     OPEN_STATUSES,
+    ORDER_VARIANCE,
     PURCHASE_REQUISITION,
+    QUOTATION_EXCEPTION,
     ROLE_GRANT,
     STOCK_ADJUSTMENT,
     TWO_FACTOR_RESET,
@@ -366,6 +368,26 @@ def build_route(request: ApprovalRequest) -> list[dict]:
                 "no_escalation": True,
             }
         ]
+    if request.request_type == ORDER_VARIANCE:
+        return [
+            {
+                "type": "DEPARTMENT_HEAD",
+                "order": 1,
+                "label": "Head of the requesting department",
+                "source": "SYSTEM",
+            }
+        ]
+    if request.request_type == QUOTATION_EXCEPTION:
+        return [
+            {
+                "type": "ROLES",
+                "role_codes": [ED],
+                "order": 1,
+                "label": "Executive Director (quotation exception)",
+                "source": "SYSTEM",
+                "no_escalation": True,
+            }
+        ]
     if request.request_type == STOCK_ADJUSTMENT:
         return [
             {
@@ -496,9 +518,19 @@ def finance_route(request) -> list[dict]:
                 "source": "SYSTEM",
             }
         ]
+    exception = {
+        "type": "ROLES",
+        "role_codes": [ED],
+        "label": "Executive Director (payment exception)",
+        "no_escalation": True,
+        "source": "SYSTEM",
+        "order": 1,
+    }
     policy = DelegationPolicy.objects.filter(state="ACTIVE").first()
     if policy is None:
-        return []
+        # Until the Board ratifies a route, an exception payment is decided by the Executive
+        # Director alone (D-169); other payments keep the department chain and ED fallback.
+        return [exception] if payload.get("po_exception") else []
     tier = delegation_tier(request.amount_tzs or 0, policy, bool(payload.get("out_of_budget")))
     head = {"type": "DEPARTMENT_HEAD", "label": "Head of the department"}
     finance = {
@@ -518,6 +550,12 @@ def finance_route(request) -> list[dict]:
     route = []
     for number, step in enumerate(steps, start=1):
         route.append({**step, "order": number, "source": "DELEGATION"})
+    if payload.get("po_exception"):
+        ed_step = next((e for e in route if e.get("role_codes") == [ED]), None)
+        if ed_step is not None:
+            ed_step["label"] = "Executive Director (payment exception)"
+        elif tier != 4:
+            route.append({**exception, "order": len(route) + 1})
     return route
 
 
@@ -1009,7 +1047,7 @@ def _run_executor(request, approver):
         from apps.hr import services as hr_services
 
         hr_services.termination_decided(request, approver, approved=True)
-    elif request.request_type == PURCHASE_REQUISITION:
+    elif request.request_type in (PURCHASE_REQUISITION, ORDER_VARIANCE, QUOTATION_EXCEPTION):
         from apps.procurement import services as procurement_services
 
         procurement_services.requisition_decided(request, approver, approved=True)
@@ -1026,10 +1064,14 @@ def _run_executor(request, approver):
 
 
 def _run_closed(request, actor):
-    if request.request_type == PURCHASE_REQUISITION:
+    if request.request_type in (PURCHASE_REQUISITION, ORDER_VARIANCE, QUOTATION_EXCEPTION):
         from apps.procurement import services as procurement_services
 
         procurement_services.requisition_decided(request, actor, approved=False)
+    if request.request_type == FINANCE_PAYMENT and request.payload.get("contribution_id"):
+        from apps.donors import services as donor_services
+
+        donor_services.income_closed(request, actor)
     if request.request_type == STOCK_ADJUSTMENT:
         from apps.stores import services as stores_services
 

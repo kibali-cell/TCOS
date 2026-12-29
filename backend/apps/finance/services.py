@@ -238,6 +238,12 @@ def request_income(actor, data) -> ApprovalRequest:
         "reference": _clean(data.get("reference"), "reference", maximum=80, required=False),
         "needs_evidence": True,
     }
+    contribution = None
+    if data.get("contribution"):
+        from apps.donors import services as donor_services
+
+        contribution = donor_services.check_income_link(data["contribution"], amount)
+        payload["contribution_id"] = str(contribution.pk)
     request = approvals.request_finance_payment(
         actor,
         title=f"Verify income TZS {amount:,}: {description[:80]}",
@@ -246,6 +252,8 @@ def request_income(actor, data) -> ApprovalRequest:
         kind="",
         payload=payload,
     )
+    if contribution is not None:
+        donor_services.link_income_request(contribution, request, actor)
     _log(
         events.FINANCE_PAYMENT_REQUESTED,
         actor,
@@ -262,6 +270,144 @@ def _has_evidence(request) -> bool:
     return Document.objects.filter(
         parent_type="approvals.ApprovalRequest", parent_id=request.pk, is_archived=False
     ).exists()
+
+
+def _po_position(order, exclude_request_id=None):
+    """Money already paid, and committed in open requests, against a purchase order."""
+    posted = LedgerEntry.objects.filter(purchase_order=order.pk, kind="EXPENSE")
+    paid = sum(posted.filter(reverses__isnull=True).values_list("amount_tzs", flat=True))
+    paid -= sum(posted.filter(reverses__isnull=False).values_list("amount_tzs", flat=True))
+    open_qs = ApprovalRequest.objects.filter(
+        request_type=FINANCE_PAYMENT,
+        status__in=OPEN_STATUSES,
+        payload__purchase_order=str(order.pk),
+    )
+    if exclude_request_id:
+        open_qs = open_qs.exclude(pk=exclude_request_id)
+    committed = sum(open_qs.values_list("amount_tzs", flat=True))
+    return paid, committed
+
+
+def payable_orders() -> list[dict]:
+    from apps.procurement.models import PurchaseOrder
+
+    rows = []
+    qs = (
+        PurchaseOrder.objects.exclude(status="CANCELLED")
+        .select_related("supplier")
+        .prefetch_related("receipts")
+        .order_by("-created_at")[:200]
+    )
+    for order in qs:
+        paid, committed = _po_position(order)
+        rows.append(
+            {
+                "id": str(order.pk),
+                "number": order.number,
+                "supplier": order.supplier.name,
+                "total_tzs": order.total_tzs,
+                "paid_tzs": paid,
+                "awaiting_approval_tzs": committed,
+                "remaining_tzs": order.total_tzs - paid - committed,
+                "status": order.status,
+                "status_label": order.get_status_display(),
+                "has_discrepancy": any(g.discrepancy_note for g in order.receipts.all()),
+            }
+        )
+    return rows
+
+
+EXCEPTION_LABELS = {
+    "ADVANCE": "advance payment",
+    "DEPOSIT": "deposit",
+    "SERVICE": "service payment",
+    "PARTIAL_DELIVERY": "partial-delivery payment",
+    "DISCREPANCY": "payment with a reported discrepancy",
+}
+
+
+def _procurement_link(data, amount, payload, exclude_request_id=None) -> dict:
+    """D-169. Every expense settles a purchase order or says why it is not a purchase. A normal
+    payment needs the order fully received (independently confirmed by the Storekeeper's goods
+    received note) with no reported discrepancy, and the supplier's invoice attached to the
+    request. Advances, deposits, services and part-deliveries need a documented exception
+    that the Executive Director approves."""
+    from apps.procurement.models import PurchaseOrder
+
+    po_id = data.get("purchase_order")
+    if not po_id:
+        reason = data.get("non_procurement_reason") or ""
+        if not reason:
+            _invalid(
+                "purchase_order",
+                "Choose the purchase order this pays, or say why this is not a purchase.",
+            )
+        note = _clean(data.get("non_procurement_note"), "non_procurement_note", required=False)
+        if reason == "OTHER" and len(note) < 10:
+            _invalid("non_procurement_note", "Explain what this payment is for.")
+        return {"non_procurement_reason": reason, "non_procurement_note": note}
+    order = PurchaseOrder.objects.select_related("supplier").filter(pk=po_id).first()
+    if order is None:
+        _invalid("purchase_order", "That purchase order does not exist.")
+    if order.status == "CANCELLED":
+        _invalid("purchase_order", "That purchase order was cancelled.")
+    paid, committed = _po_position(order, exclude_request_id)
+    if paid + committed + amount > order.total_tzs:
+        _invalid(
+            "amount_tzs",
+            f"This would pay more than the order total (TZS {order.total_tzs:,}); "
+            f"TZS {paid:,} is already paid and TZS {committed:,} is awaiting approval.",
+        )
+    discrepancy = order.receipts.exclude(discrepancy_note="").exists()
+    complete = order.status == "RECEIVED" and not discrepancy
+    exception_type = data.get("exception_type") or ""
+    exception_reason = (data.get("exception_reason") or "").strip()
+    link = {
+        "purchase_order": str(order.pk),
+        "po_number": order.number,
+        "po_supplier": order.supplier.name,
+    }
+    if complete and not exception_type:
+        return link
+    if not exception_type:
+        what = "has a reported discrepancy" if discrepancy else "has not been fully received"
+        _invalid(
+            "exception_type",
+            f"{order.number} {what}. A payment now is an exception (advance, deposit, service, "
+            "part-delivery or discrepancy) and needs a documented reason.",
+        )
+    if len(exception_reason) < 20:
+        _invalid("exception_reason", "Give the reason for the exception (20 characters or more).")
+    return {
+        **link,
+        "po_exception": True,
+        "exception_type": exception_type,
+        "exception_label": EXCEPTION_LABELS[exception_type],
+        "exception_reason": exception_reason[:500],
+    }
+
+
+def _check_po_at_posting(request, p):
+    from apps.procurement.models import PurchaseOrder
+
+    order = PurchaseOrder.objects.select_for_update().get(pk=p["purchase_order"])
+    if order.status == "CANCELLED":
+        _invalid("purchase_order", f"{order.number} was cancelled.")
+    paid, committed = _po_position(order, request.pk)
+    if paid + request.amount_tzs > order.total_tzs:
+        _invalid("amount_tzs", f"This would pay more than the order total of {order.number}.")
+    if not p.get("po_exception"):
+        if order.status != "RECEIVED" or order.receipts.exclude(discrepancy_note="").exists():
+            _invalid(
+                "purchase_order",
+                f"{order.number} is not fully and cleanly received, so this payment needs an "
+                "exception request.",
+            )
+    if not _has_evidence(request):
+        _invalid(
+            "evidence",
+            "Attach the supplier's invoice to this request before it can be approved.",
+        )
 
 
 def _open_request_exists(**payload):
@@ -301,6 +447,8 @@ def request_payment(actor, data) -> ApprovalRequest:
         "payee": _clean(data.get("payee"), "payee", maximum=160, required=False),
         "reference": _clean(data.get("reference"), "reference", maximum=80, required=False),
     }
+    if kind == "EXPENSE":
+        payload.update(_procurement_link(data, amount, payload))
     if data.get("out_of_budget"):
         # The system has no budgets yet, so the requester declares it; the server escalates
         # the approval one level and the approvers see the reason (D-148).
@@ -401,6 +549,7 @@ def post_approved(request, approver) -> LedgerEntry:
             payee=original.payee,
             reference=original.reference,
             reverses=original,
+            purchase_order=original.purchase_order,
             request=request,
             recorded_by=request.requester,
             approved_by=approver,
@@ -437,7 +586,11 @@ def post_approved(request, approver) -> LedgerEntry:
             if acc is not None and not acc.is_active:
                 _invalid("account", f"{acc.name} has been closed.")
         _check_funds(_deltas(p["entry_kind"], False, account, to_account, request.amount_tzs))
+        po_id = p.get("purchase_order")
+        if po_id:
+            _check_po_at_posting(request, p)
         entry = LedgerEntry.objects.create(
+            purchase_order=po_id or None,
             number=_next_number(),
             entry_date=date.fromisoformat(p["entry_date"]),
             kind=p["entry_kind"],
@@ -452,6 +605,10 @@ def post_approved(request, approver) -> LedgerEntry:
             recorded_by=request.requester,
             approved_by=approver,
         )
+    if p.get("contribution_id"):
+        from apps.donors import services as donor_services
+
+        donor_services.income_posted(request, entry, approver)
     _log(
         events.FINANCE_ENTRY_POSTED,
         approver,

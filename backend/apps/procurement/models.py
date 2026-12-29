@@ -67,6 +67,12 @@ class Requisition(models.Model):
     needed_by = models.DateField(null=True, blank=True)
     justification = models.CharField(max_length=500)
     estimated_total_tzs = models.BigIntegerField()
+    # A higher ceiling approved through the Approval Centre when an order would exceed the
+    # 10% tolerance (D-167).
+    approved_ceiling_tzs = models.BigIntegerField(null=True, blank=True)
+    # Emergency or sole-source purchase approved without the normal quotations (D-168).
+    quotation_exception = models.BooleanField(default=False)
+    quotation_exception_reason = models.CharField(max_length=500, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     request = models.ForeignKey(
         "approvals.ApprovalRequest", null=True, on_delete=models.PROTECT, related_name="+"
@@ -111,6 +117,40 @@ class RequisitionLine(models.Model):
         return self.description
 
 
+class Quotation(models.Model):
+    """A supplier's price for a requisition. Written quotations need the document attached."""
+
+    SYNC_POLICY = PROCUREMENT_POLICY
+
+    class Kind(models.TextChoices):
+        WRITTEN = "WRITTEN", "Written quotation"
+        MARKET_CHECK = "MARKET_CHECK", "Documented market-price check"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    requisition = models.ForeignKey(
+        Requisition, on_delete=models.PROTECT, related_name="quotations"
+    )
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="+")
+    kind = models.CharField(max_length=14, choices=Kind.choices, default=Kind.WRITTEN)
+    amount_tzs = models.BigIntegerField()
+    quoted_on = models.DateField()
+    note = models.CharField(max_length=300, blank=True)
+    recorded_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["amount_tzs"]
+        constraints = [
+            models.CheckConstraint(name="quotation_amount_positive", condition=Q(amount_tzs__gt=0)),
+            models.UniqueConstraint(
+                fields=["requisition", "supplier"], name="quotation_one_per_supplier"
+            ),
+        ]
+
+    def __str__(self):
+        return f"quotation {self.pk}"
+
+
 class PurchaseOrder(models.Model):
     SYNC_POLICY = PROCUREMENT_POLICY
 
@@ -126,6 +166,7 @@ class PurchaseOrder(models.Model):
     supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="+")
     expected_date = models.DateField(null=True, blank=True)
     total_tzs = models.BigIntegerField()
+    selection_note = models.CharField(max_length=300, blank=True)  # why not the lowest quotation
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.ISSUED)
     issued_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -174,6 +215,8 @@ class GoodsReceipt(models.Model):
     number = models.CharField(max_length=24, unique=True)
     order = models.ForeignKey(PurchaseOrder, on_delete=models.PROTECT, related_name="receipts")
     delivery_note = models.CharField(max_length=80, blank=True)
+    # The Storekeeper's report of short, damaged or wrong goods (D-170). Empty means none.
+    discrepancy_note = models.CharField(max_length=500, blank=True)
     received_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
 

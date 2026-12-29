@@ -94,6 +94,10 @@ DEFAULT_MATRIX = {
         "procurement": "VIEW:ALL",
         "approvals": "CREATE:OWN VIEW:OWN",
     },
+    "DONOR_RELATIONS_OFFICER": {
+        "donors": "VIEW:ALL CREATE:ALL EDIT:ALL",
+        "approvals": "CREATE:OWN VIEW:OWN",
+    },
     "PROCUREMENT_OFFICER": {
         "procurement": "VIEW:ALL CREATE:ALL EDIT:ALL",
         "stores": "VIEW:ALL",
@@ -146,8 +150,8 @@ def test_catalogue_has_every_module_and_action(db):
 
 def test_the_twelve_default_roles_exist_and_are_protected(db):
     assert sorted(Role.objects.values_list("code", flat=True)) == sorted(ROLE_CODES)
-    assert len(ROLE_CODES) == 14
-    assert Role.objects.filter(is_system=True).count() == 14
+    assert len(ROLE_CODES) == 15
+    assert Role.objects.filter(is_system=True).count() == 15
     assert not Role.objects.filter(is_active=False).exists()
 
 

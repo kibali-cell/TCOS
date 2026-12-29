@@ -13,7 +13,9 @@ from .models import (
     GRADE_SCALE_CHANGE,
     LEAVE_REQUEST,
     OPEN_STATUSES,
+    ORDER_VARIANCE,
     PURCHASE_REQUISITION,
+    QUOTATION_EXCEPTION,
     ROLE_GRANT,
     STOCK_ADJUSTMENT,
     TWO_FACTOR_RESET,
@@ -33,6 +35,8 @@ TYPE_LABELS = {
     EMPLOYMENT_TERMINATION: "Employer-initiated termination",
     PURCHASE_REQUISITION: "Purchase requisition",
     STOCK_ADJUSTMENT: "Stock adjustment",
+    ORDER_VARIANCE: "Purchase order above tolerance",
+    QUOTATION_EXCEPTION: "Quotation exception (emergency or sole source)",
     FINANCE_DELEGATION_CHANGE: "Payment approval structure",
     GRADE_SCALE_CHANGE: "Grading scale",
 }
@@ -167,6 +171,14 @@ def _payload(request):
             "lines": data.get("line_count"),
             "estimated_total_tzs": data.get("estimated_total_tzs"),
             "needed_by": data.get("needed_by"),
+        }
+    if request.request_type in (ORDER_VARIANCE, QUOTATION_EXCEPTION):
+        return {
+            "requisition": data.get("number"),
+            "estimate_tzs": data.get("estimated_total_tzs"),
+            "requested_total_tzs": data.get("requested_total_tzs"),
+            "basis": data.get("basis"),
+            "justification": data.get("justification"),
         }
     if request.request_type == STOCK_ADJUSTMENT:
         return {

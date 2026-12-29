@@ -108,6 +108,9 @@ class LedgerEntry(models.Model):
     description = models.CharField(max_length=300)
     payee = models.CharField(max_length=160, blank=True)  # who was paid / who paid
     reference = models.CharField(max_length=80, blank=True)  # receipt or invoice number
+    # The purchase order this payment settles (D-169); a plain id, so finance does not depend
+    # on the procurement app.
+    purchase_order = models.UUIDField(null=True, blank=True, db_index=True)
     reverses = models.OneToOneField(
         "self", null=True, blank=True, on_delete=models.PROTECT, related_name="reversed_by"
     )

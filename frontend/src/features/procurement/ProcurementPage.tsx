@@ -5,7 +5,9 @@ import { api } from '../../lib/api'
 import { formatDate, formatTzs } from '../../lib/format'
 import { describeError } from '../approvals/describeError'
 import { useCan } from '../auth/usePermissions'
+import { FileUpload } from '../../components/FileUpload'
 import { Field, PostForm } from '../children/ChildDetailPage'
+import { today } from '../children/today'
 
 interface Supplier {
   id: string
@@ -30,7 +32,26 @@ interface Requisition {
   status: string
   status_label: string
   request_id: string | null
+  approved_ceiling_tzs: number | null
+  quotation_exception: boolean
+  quotations: Quotation[]
   lines: ReqLine[]
+}
+interface Quotation {
+  id: string
+  supplier: { id: string; name: string }
+  kind: string
+  kind_label: string
+  amount_tzs: number
+  quoted_on: string
+  note: string
+}
+interface Policy {
+  provisional: boolean
+  one_quotation_up_to_tzs: number
+  two_quotations_up_to_tzs: number
+  price_tolerance_percent: number
+  aggregate_days: number
 }
 interface OrderLine {
   id: string
@@ -49,8 +70,10 @@ interface Order {
   status: string
   status_label: string
   expected_date: string | null
+  selection_note: string
+  has_discrepancy: boolean
   lines: OrderLine[]
-  receipts: { id: string; number: string; delivery_note: string }[]
+  receipts: { id: string; number: string; delivery_note: string; discrepancy_note: string }[]
 }
 interface StockItem {
   id: string
@@ -72,6 +95,7 @@ function OrderForm({
   const [prices, setPrices] = useState<Record<string, string>>(
     Object.fromEntries(req.lines.map((l) => [l.id, String(l.estimated_unit_cost_tzs)])),
   )
+  const [selectionNote, setSelectionNote] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   async function submit(event: FormEvent) {
@@ -83,6 +107,7 @@ function OrderForm({
         body: {
           requisition: req.id,
           supplier,
+          selection_note: selectionNote,
           prices: req.lines.map((l) => ({ line: l.id, unit_cost_tzs: Number(prices[l.id] || 0) })),
         },
       })
@@ -125,6 +150,13 @@ function OrderForm({
           />
         </Field>
       ))}
+      <Field id={`o-note-${req.id}`} label="Why this supplier (needed if not the lowest quotation)">
+        <input
+          id={`o-note-${req.id}`}
+          value={selectionNote}
+          onChange={(e) => setSelectionNote(e.target.value)}
+        />
+      </Field>
       {error && (
         <p role="alert" className="form-error">
           {error}
@@ -140,6 +172,7 @@ function OrderForm({
 function ReceiveForm({ order, onDone }: { order: Order; onDone: () => void }) {
   const [qty, setQty] = useState<Record<string, string>>({})
   const [note, setNote] = useState('')
+  const [discrepancy, setDiscrepancy] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   async function submit(event: FormEvent) {
@@ -151,10 +184,12 @@ function ReceiveForm({ order, onDone }: { order: Order; onDone: () => void }) {
         body: {
           order: order.id,
           delivery_note: note,
+          discrepancy_note: discrepancy,
           lines: order.lines.map((l) => ({ order_line: l.id, quantity: Number(qty[l.id] || 0) })),
         },
       })
       setQty({})
+      setDiscrepancy('')
       onDone()
     } catch (e) {
       setError(describeError(e))
@@ -164,6 +199,16 @@ function ReceiveForm({ order, onDone }: { order: Order; onDone: () => void }) {
     <form onSubmit={(e) => void submit(e)} aria-label={`Receive goods for ${order.number}`}>
       <Field id={`r-note-${order.id}`} label="Delivery note number">
         <input id={`r-note-${order.id}`} value={note} onChange={(e) => setNote(e.target.value)} />
+      </Field>
+      <Field
+        id={`r-disc-${order.id}`}
+        label="Discrepancy (short, damaged or wrong goods; leave empty if none)"
+      >
+        <input
+          id={`r-disc-${order.id}`}
+          value={discrepancy}
+          onChange={(e) => setDiscrepancy(e.target.value)}
+        />
       </Field>
       {order.lines.map((l) => (
         <Field
@@ -191,6 +236,194 @@ function ReceiveForm({ order, onDone }: { order: Order; onDone: () => void }) {
   )
 }
 
+function RequestForm({
+  req,
+  kind,
+  onDone,
+}: {
+  req: Requisition
+  kind: 'variance' | 'exception'
+  onDone: (requestId: string) => void
+}) {
+  const [total, setTotal] = useState('')
+  const [basis, setBasis] = useState('EMERGENCY')
+  const [why, setWhy] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setError(null)
+    try {
+      const body =
+        kind === 'variance'
+          ? { requisition: req.id, requested_total_tzs: Number(total), justification: why }
+          : { requisition: req.id, kind: basis, justification: why }
+      const r = await api<{ request_id: string }>(`/procurement/orders/${kind}/`, {
+        method: 'POST',
+        body,
+      })
+      setWhy('')
+      onDone(r.request_id)
+    } catch (e) {
+      setError(describeError(e))
+    }
+  }
+  const label =
+    kind === 'variance'
+      ? 'Ask for approval of a higher total'
+      : 'Ask for an exception to quotations'
+  return (
+    <form onSubmit={(e) => void submit(e)} aria-label={`${label} for ${req.number}`}>
+      <h4>{label}</h4>
+      {kind === 'variance' ? (
+        <Field id={`v-total-${req.id}`} label="Highest total you need (TZS)">
+          <input
+            id={`v-total-${req.id}`}
+            inputMode="numeric"
+            value={total}
+            onChange={(e) => setTotal(e.target.value.replace(/\D/g, ''))}
+            required
+          />
+        </Field>
+      ) : (
+        <Field id={`x-kind-${req.id}`} label="Reason type">
+          <select id={`x-kind-${req.id}`} value={basis} onChange={(e) => setBasis(e.target.value)}>
+            <option value="EMERGENCY">Emergency</option>
+            <option value="SOLE_SOURCE">Only one supplier can provide it</option>
+          </select>
+        </Field>
+      )}
+      <Field id={`x-why-${req.id}`} label="Documented justification">
+        <input
+          id={`x-why-${req.id}`}
+          value={why}
+          onChange={(e) => setWhy(e.target.value)}
+          required
+        />
+      </Field>
+      {error && (
+        <p role="alert" className="form-error">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="button">
+        Send for approval
+      </button>
+    </form>
+  )
+}
+
+function QuotationPanel({
+  req,
+  suppliers,
+  onChange,
+}: {
+  req: Requisition
+  suppliers: Supplier[]
+  onChange: () => void
+}) {
+  return (
+    <div>
+      <h4>Quotations</h4>
+      {req.quotation_exception && (
+        <p className="badge">Exception approved: normal quotations are not required</p>
+      )}
+      {req.quotations.length === 0 ? (
+        <p className="muted small">None recorded yet.</p>
+      ) : (
+        <ul className="plain-list">
+          {req.quotations.map((q) => (
+            <li key={q.id}>
+              {q.supplier.name}: {formatTzs(q.amount_tzs)} ({q.kind_label},{' '}
+              {formatDate(q.quoted_on)}){q.note && <> · {q.note}</>}
+              {q.kind === 'WRITTEN' && (
+                <FileUpload
+                  parentType="procurement_quotation"
+                  parentId={q.id}
+                  onUploaded={onChange}
+                  hint="Attach the written quotation."
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <PostForm
+        title="Record a quotation"
+        path="/procurement/quotations/"
+        button="Record quotation"
+        onDone={onChange}
+        initial={{
+          supplier: '',
+          kind: 'WRITTEN',
+          amount_tzs: '',
+          quoted_on: today(),
+          note: '',
+        }}
+        build={(v) => ({ ...v, requisition: req.id, amount_tzs: Number(v.amount_tzs) })}
+      >
+        {(v, set) => (
+          <>
+            <Field id={`qt-sup-${req.id}`} label="Supplier">
+              <select
+                id={`qt-sup-${req.id}`}
+                value={v.supplier}
+                onChange={(e) => set('supplier', e.target.value)}
+                required
+              >
+                <option value="">Choose a supplier</option>
+                {suppliers
+                  .filter((s) => s.is_active)
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+              </select>
+            </Field>
+            <Field id={`qt-kind-${req.id}`} label="Type">
+              <select
+                id={`qt-kind-${req.id}`}
+                value={v.kind}
+                onChange={(e) => set('kind', e.target.value)}
+              >
+                <option value="WRITTEN">Written quotation</option>
+                <option value="MARKET_CHECK">Documented market-price check</option>
+              </select>
+            </Field>
+            <Field id={`qt-amt-${req.id}`} label="Total quoted (TZS)">
+              <input
+                id={`qt-amt-${req.id}`}
+                inputMode="numeric"
+                value={v.amount_tzs}
+                onChange={(e) => set('amount_tzs', e.target.value.replace(/\D/g, ''))}
+                required
+              />
+            </Field>
+            <Field id={`qt-date-${req.id}`} label="Date quoted">
+              <input
+                id={`qt-date-${req.id}`}
+                type="date"
+                max={today()}
+                value={v.quoted_on}
+                onChange={(e) => set('quoted_on', e.target.value)}
+                required
+              />
+            </Field>
+            <Field id={`qt-note-${req.id}`} label="Note (where and when, for a market check)">
+              <input
+                id={`qt-note-${req.id}`}
+                value={v.note}
+                onChange={(e) => set('note', e.target.value)}
+              />
+            </Field>
+          </>
+        )}
+      </PostForm>
+    </div>
+  )
+}
+
 export function ProcurementPage() {
   const can = useCan()
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
@@ -200,9 +433,12 @@ export function ProcurementPage() {
   const [items, setItems] = useState<StockItem[]>([])
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState<{ id: string; number: string } | null>(null)
+  const [policy, setPolicy] = useState<Policy | null>(null)
+  const [asked, setAsked] = useState<string | null>(null)
 
   const load = useCallback(() => {
     const fail = (e: unknown) => setError(describeError(e))
+    api<Policy>('/procurement/policy/').then(setPolicy).catch(fail)
     api<{ results: Supplier[] }>('/procurement/suppliers/')
       .then((r) => setSuppliers(r.results))
       .catch(fail)
@@ -228,8 +464,22 @@ export function ProcurementPage() {
       <p className="muted">
         A requisition is approved by the head of the department. Whoever raised it cannot place the
         order, and whoever placed the order cannot receive the goods. Payment is requested
-        separately in Finance.
+        separately in Finance and must name the purchase order.
       </p>
+      {policy && (
+        <p className="muted small">
+          Quotations needed{policy.provisional ? ' (provisional until the Home confirms them)' : ''}
+          : one up to {formatTzs(policy.one_quotation_up_to_tzs)}, two written up to{' '}
+          {formatTzs(policy.two_quotations_up_to_tzs)}, three written above that. An order may cost
+          up to {policy.price_tolerance_percent}% more than the approved estimate. Orders to the
+          same supplier for the same department in {policy.aggregate_days} days are added together.
+        </p>
+      )}
+      {asked && (
+        <p role="status" className="card">
+          Sent for approval. <Link to={`/approvals/${asked}`}>Open the request</Link>
+        </p>
+      )}
       {error && (
         <p role="alert" className="form-error">
           {error}
@@ -265,8 +515,32 @@ export function ProcurementPage() {
                 ))}
               </ul>
               {r.request_id && <Link to={`/approvals/${r.request_id}`}>Approval request</Link>}
+              {r.approved_ceiling_tzs && (
+                <p className="muted small">
+                  Higher total approved: up to {formatTzs(r.approved_ceiling_tzs)}
+                </p>
+              )}
               {r.status === 'APPROVED' && can('procurement', 'CREATE') && (
-                <OrderForm req={r} suppliers={suppliers} onDone={load} />
+                <>
+                  <QuotationPanel req={r} suppliers={suppliers} onChange={load} />
+                  <OrderForm req={r} suppliers={suppliers} onDone={load} />
+                  <RequestForm
+                    req={r}
+                    kind="variance"
+                    onDone={(id) => {
+                      setAsked(id)
+                      load()
+                    }}
+                  />
+                  <RequestForm
+                    req={r}
+                    kind="exception"
+                    onDone={(id) => {
+                      setAsked(id)
+                      load()
+                    }}
+                  />
+                </>
               )}
             </div>
           ))
@@ -283,6 +557,10 @@ export function ProcurementPage() {
               <strong>{o.number}</strong> · {o.supplier.name} · {formatTzs(o.total_tzs)}{' '}
               <span className="badge">{o.status_label}</span>
               {o.expected_date && <> · expected {formatDate(o.expected_date)}</>}
+              {o.has_discrepancy && <span className="badge warn">Discrepancy reported</span>}
+              {o.selection_note && (
+                <p className="muted small">Why this supplier: {o.selection_note}</p>
+              )}
               <ul className="plain-list">
                 {o.lines.map((l) => (
                   <li key={l.id}>
@@ -293,7 +571,10 @@ export function ProcurementPage() {
               </ul>
               {o.receipts.length > 0 && (
                 <p className="muted small">
-                  Receipts: {o.receipts.map((g) => g.number).join(', ')}
+                  Receipts:{' '}
+                  {o.receipts
+                    .map((g) => g.number + (g.discrepancy_note ? ` (${g.discrepancy_note})` : ''))
+                    .join(', ')}
                 </p>
               )}
               {['ISSUED', 'PARTLY_RECEIVED'].includes(o.status) && can('stores', 'CREATE') && (

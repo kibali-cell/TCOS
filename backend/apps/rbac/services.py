@@ -305,6 +305,28 @@ def working_administrators(exclude_assignment=None):
     return set(queryset.values_list("user_id", flat=True))
 
 
+def _check_role_conflict(user, role: Role) -> None:
+    from .constants import CONFLICTING_ROLES
+
+    today = timezone.localdate()
+    held = set(
+        UserRole.objects.filter(user=user, role__is_active=True, revoked_at__isnull=True)
+        .filter(Q(valid_to__isnull=True) | Q(valid_to__gte=today))
+        .values_list("role__code", flat=True)
+    )
+    for a, b in CONFLICTING_ROLES:
+        other = b if role.code == a else a if role.code == b else None
+        if other and other in held:
+            raise ValidationError(
+                {
+                    "role": [
+                        "The Procurement Officer and the Storekeeper must be two different "
+                        "people. This person already holds the other role."
+                    ]
+                }
+            )
+
+
 @transaction.atomic
 def assign_role(
     actor,
@@ -340,6 +362,7 @@ def _create_assignment(
 ) -> UserRole:
     if not role.is_active:
         raise ValidationError({"role": ["This role is not active."]})
+    _check_role_conflict(user, role)
     if user.must_change_password and is_sensitive_role(role):
         # Whoever created the account knows its temporary password. Until the person has
         # replaced it, no sensitive access may be attached to it (D-077).

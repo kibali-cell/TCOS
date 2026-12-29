@@ -7,7 +7,14 @@ import { describeError } from '../approvals/describeError'
 import { useCan } from '../auth/usePermissions'
 import { Field, PostForm } from '../children/ChildDetailPage'
 import { today } from '../children/today'
-import { ACCOUNT_KINDS, type Account, type Category, type Pending, type Summary } from './types'
+import {
+  ACCOUNT_KINDS,
+  type Account,
+  type Category,
+  type PayableOrder,
+  type Pending,
+  type Summary,
+} from './types'
 
 function AmountField({ id, v, set }: { id: string; v: string; set: (x: string) => void }) {
   return (
@@ -29,6 +36,8 @@ export function FinancePage() {
   const [categories, setCategories] = useState<Category[]>([])
   const [pending, setPending] = useState<Pending[]>([])
   const [summary, setSummary] = useState<Summary | null>(null)
+  const [orders, setOrders] = useState<PayableOrder[]>([])
+  const [gifts, setGifts] = useState<{ id: string; number: string; amount_tzs: number }[]>([])
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState<{ id: string; number: string } | null>(null)
   const [mode, setMode] = useState<'EXPENSE' | 'TRANSFER'>('EXPENSE')
@@ -45,6 +54,14 @@ export function FinancePage() {
       .then((r) => setPending(r.results))
       .catch(fail)
     api<Summary>('/finance/summary/').then(setSummary).catch(fail)
+    api<{ results: { id: string; number: string; amount_tzs: number }[] }>(
+      '/donors/contributions/?status=RECORDED',
+    )
+      .then((r) => setGifts(r.results))
+      .catch(() => setGifts([]))
+    api<{ results: PayableOrder[] }>('/finance/purchase-orders/')
+      .then((r) => setOrders(r.results))
+      .catch(() => setOrders([]))
   }, [])
   useEffect(load, [load])
 
@@ -217,8 +234,13 @@ export function FinancePage() {
               description: '',
               payee: '',
               reference: '',
+              contribution: '',
             }}
-            build={(v) => ({ ...v, amount_tzs: Number(v.amount_tzs) })}
+            build={(v) => ({
+              ...v,
+              amount_tzs: Number(v.amount_tzs),
+              contribution: v.contribution || null,
+            })}
             onDone={sentRequest}
           >
             {(v, set) => (
@@ -267,6 +289,26 @@ export function FinancePage() {
                     required
                   />
                 </Field>
+                {gifts.length > 0 && (
+                  <Field id="in-gift" label="Donor gift this confirms (optional)">
+                    <select
+                      id="in-gift"
+                      value={v.contribution}
+                      onChange={(e) => {
+                        set('contribution', e.target.value)
+                        const g = gifts.find((x) => x.id === e.target.value)
+                        if (g) set('amount_tzs', String(g.amount_tzs))
+                      }}
+                    >
+                      <option value="">Not a recorded donor gift</option>
+                      {gifts.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.number}, {formatTzs(g.amount_tzs)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                )}
                 <Field id="in-payee" label="Received from (optional)">
                   <input
                     id="in-payee"
@@ -321,11 +363,22 @@ export function FinancePage() {
               reference: '',
               out_of_budget: '',
               budget_note: '',
+              purchase_order: '',
+              non_procurement_reason: '',
+              non_procurement_note: '',
+              exception_type: '',
+              exception_reason: '',
             }}
             build={(v) => ({
               ...v,
               out_of_budget: v.out_of_budget === 'yes',
               budget_note: v.out_of_budget === 'yes' ? v.budget_note : '',
+              purchase_order: mode === 'EXPENSE' && v.purchase_order ? v.purchase_order : null,
+              non_procurement_reason:
+                mode === 'EXPENSE' && !v.purchase_order ? v.non_procurement_reason : '',
+              non_procurement_note: !v.purchase_order ? v.non_procurement_note : '',
+              exception_type: v.purchase_order ? v.exception_type : '',
+              exception_reason: v.purchase_order && v.exception_type ? v.exception_reason : '',
               amount_tzs: Number(v.amount_tzs),
               to_account: mode === 'TRANSFER' ? v.to_account : null,
               category: mode === 'EXPENSE' ? v.category : null,
@@ -393,6 +446,84 @@ export function FinancePage() {
                 </Field>
                 {mode === 'EXPENSE' && (
                   <>
+                    <Field id="pay-po" label="Purchase order this pays">
+                      <select
+                        id="pay-po"
+                        value={v.purchase_order}
+                        onChange={(e) => set('purchase_order', e.target.value)}
+                      >
+                        <option value="">Not a purchase order payment</option>
+                        {orders.map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {o.number}, {o.supplier}, {o.status_label}
+                            {o.has_discrepancy ? ' (discrepancy reported)' : ''}, TZS{' '}
+                            {o.remaining_tzs.toLocaleString('en-US')} left to pay
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    {v.purchase_order ? (
+                      <>
+                        <p className="muted">
+                          A normal payment needs the goods fully received and confirmed by the
+                          Storekeeper, and the supplier&apos;s invoice attached to the request after
+                          you send it. An advance, deposit, service or part-delivery payment needs a
+                          documented exception approved by the Executive Director.
+                        </p>
+                        <Field id="pay-exc" label="Type of payment">
+                          <select
+                            id="pay-exc"
+                            value={v.exception_type}
+                            onChange={(e) => set('exception_type', e.target.value)}
+                          >
+                            <option value="">Normal payment (goods received)</option>
+                            <option value="ADVANCE">Advance</option>
+                            <option value="DEPOSIT">Deposit</option>
+                            <option value="SERVICE">Service</option>
+                            <option value="PARTIAL_DELIVERY">Part delivery</option>
+                            <option value="DISCREPANCY">Goods received with a discrepancy</option>
+                          </select>
+                        </Field>
+                        {v.exception_type && (
+                          <Field id="pay-exc-reason" label="Reason for the exception">
+                            <input
+                              id="pay-exc-reason"
+                              value={v.exception_reason}
+                              onChange={(e) => set('exception_reason', e.target.value)}
+                              required
+                            />
+                          </Field>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <Field id="pay-why" label="Why this is not a purchase">
+                          <select
+                            id="pay-why"
+                            value={v.non_procurement_reason}
+                            onChange={(e) => set('non_procurement_reason', e.target.value)}
+                            required
+                          >
+                            <option value="">Choose a reason</option>
+                            <option value="PAYROLL">Payroll</option>
+                            <option value="UTILITIES">Utilities</option>
+                            <option value="STATUTORY">Statutory payment</option>
+                            <option value="REFUND">Refund</option>
+                            <option value="OTHER">Other (explain)</option>
+                          </select>
+                        </Field>
+                        {v.non_procurement_reason === 'OTHER' && (
+                          <Field id="pay-why-note" label="Explain what it is for">
+                            <input
+                              id="pay-why-note"
+                              value={v.non_procurement_note}
+                              onChange={(e) => set('non_procurement_note', e.target.value)}
+                              required
+                            />
+                          </Field>
+                        )}
+                      </>
+                    )}
                     <label className="check">
                       <input
                         type="checkbox"
